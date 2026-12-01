@@ -3,12 +3,14 @@ Purpose: Displays student comfort room reviews with a Sort dropdown menu, Back n
 Dependencies:
          JSX: NULL
          CSS: stylesheets/user_reviews.css
-         JS: NULL
+         JS: server-api/reviews.js, data/buildings.js
 */
 
 // imports
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { fetchReviews } from "../../server-api/reviews.js";
+import { getBuilding } from "../data/buildings.js";
 import "../stylesheets/user_reviews.css";
 
 const MAX_RATING = 5;
@@ -185,6 +187,45 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
         initialReviews.map((item, idx) => createReview(item, idx + 1))
     );
 
+    const [status, setStatus] = useState("loading");
+    const [error, setError] = useState("");
+    const [attempt, setAttempt] = useState(0);
+
+    // Load reviews from the API
+    useEffect(() => {
+        const controller = new AbortController();
+
+        setStatus("loading");
+        setError("");
+
+        fetchReviews({ signal: controller.signal })
+            .then((rows) => {
+                setReviews(
+                    rows.map((row, idx) => {
+                        const buildingId = String(row.building ?? "").toLowerCase();
+                        const email = String(row.user_email ?? "").trim();
+                        return createReview(
+                            {
+                                ...row,
+                                reviewer_name: email.split("@")[0] || "Anonymous",
+                                building_id: buildingId,
+                                building_name: getBuilding(buildingId)?.name ?? "",
+                            },
+                            idx + 1
+                        );
+                    })
+                );
+                setStatus("ready");
+            })
+            .catch((err) => {
+                if (err.name === "AbortError") return;
+                setError(err.message || "Something went wrong.");
+                setStatus("error");
+            });
+
+        return () => controller.abort();
+    }, [attempt]);
+
     // Default sort order is "newest" (Date: Newest first)
     const [sortBy, setSortBy] = useState("newest");
     const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -348,7 +389,22 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
                 </div>
             </div>
 
-            {sortedReviews.length === 0 ? (
+            {status === "loading" ? (
+                <div className="reviews-message" role="status" aria-live="polite">
+                    <p>Loading reviews…</p>
+                </div>
+            ) : status === "error" ? (
+                <div className="reviews-message" role="alert">
+                    <p>{error}</p>
+                    <button
+                        type="button"
+                        className="reviews-submit-link"
+                        onClick={() => setAttempt((n) => n + 1)}
+                    >
+                        Try again
+                    </button>
+                </div>
+            ) : sortedReviews.length === 0 ? (
                 <div className="reviews-message" role="status" aria-live="polite">
                     <p>No reviews yet</p>
                 </div>

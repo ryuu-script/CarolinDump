@@ -1,5 +1,5 @@
 /*
-Purpose: Runs the Express API: serves bathroom data, accepts verified student reviews, and verifies admin logins.
+Purpose: Runs the Express API: serves bathroom data and reviews, accepts verified student reviews, and verifies admin logins.
 Dependencies:
          JSX: NULL
          JS: password_manager.js
@@ -209,6 +209,51 @@ app.get("/api/bathrooms/:table", async (req, res) => {
     }
 });
 
+
+/*
+Purpose: Handles GET /api/reviews by returning submitted reviews joined with their bathroom, optionally for one building.
+Parameters:
+       req: Express request; optional query ?building=CODE and ?limit=N (default 500, max 2000)
+       res: Express response used to send the JSON rows or an error
+Return value:
+       type: Promise<void>
+       description: sends a JSON array with 200, 404 for an unknown building, or 500 on a database error
+*/
+app.get("/api/reviews", async (req, res) => {
+    const building = typeof req.query.building === "string" ? req.query.building.trim().toUpperCase() : "";
+    if (building && !BUILDINGS.has(building)) {
+        return res.status(404).json({ error: "Unknown building" });
+    }
+
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? ""), 10);
+    const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 2000) : 500;
+
+    try {
+        const [rows] = await pool.execute(
+            `SELECT
+                r.id,
+                r.bathroom_id,
+                r.user_email,
+                r.rating,
+                r.\`COMMENT\` AS comment,
+                r.created_at,
+                b.building,
+                b.room_code,
+                b.unit
+            FROM reviews r
+            JOIN bathrooms b ON b.id = r.bathroom_id
+            ${building ? "WHERE b.building = ?" : ""}
+            ORDER BY r.created_at DESC, r.id DESC
+            LIMIT ${limit}`,
+            building ? [building] : []
+        );
+
+        return res.json(rows);
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Database error" });
+    }
+});
 
 /*
 Purpose: Handles POST /api/reviews by verifying USC Google sign-in, checking building-unit relationships, and saving the review.

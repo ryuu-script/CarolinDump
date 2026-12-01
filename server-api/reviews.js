@@ -1,5 +1,5 @@
 /*
-Purpose: Sends a signed-in USC student's comfort room review to the Express API.
+Purpose: Loads comfort room reviews from, and sends a signed-in USC student's review to, the Express API.
 Dependencies:
          JSX: NULL
          JS: server_connect.js (the /api/reviews route it calls at runtime)
@@ -8,6 +8,29 @@ Dependencies:
 const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
 
 export const MAX_COMMENT_LENGTH = 150;
+
+/*
+Purpose: Loads submitted reviews from the Express API, optionally for a single building.
+Parameters:
+       options: { building?: string, signal?: AbortSignal }
+Return value:
+       type: Promise<Object[]>
+       description: review rows { id, bathroom_id, user_email, rating, comment, created_at, building, room_code, unit }; throws on HTTP or format errors
+*/
+export async function fetchReviews({ building, signal } = {}) {
+    const query = building ? `?building=${encodeURIComponent(building)}` : "";
+    const res = await fetch(`${API_BASE}/reviews${query}`, { signal });
+
+    if (!res.ok) {
+        throw new Error(`Could not load reviews (HTTP ${res.status})`);
+    }
+
+    const data = await res.json();
+    if (!Array.isArray(data)) {
+        throw new Error("Unexpected response from the server");
+    }
+    return data;
+}
 
 /*
 Purpose: Submits a student's comfort room review with their Google ID token for backend verification.
@@ -51,4 +74,3 @@ export async function submitReview({ building, bathroomId, room_code, unit, rati
 
     return { ok: true, review: data.review };
 }
-
