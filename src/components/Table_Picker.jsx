@@ -1,7 +1,7 @@
 /*
-Purpose: A full page that lists every table in the database (new tables appear automatically) and opens the chosen one; shared by the Data Manager and the Inspector.
+Purpose: Lists every table in the database (new tables appear automatically) and opens the chosen one inside the Sudo Mode panel; shared by the Data Manager and the Inspector.
 Dependencies:
-         JSX: components/Sudo_Back.jsx
+         JSX: NULL
          CSS: stylesheets/sudo_mode.css
          JS: server-api/tables.js
 */
@@ -10,20 +10,18 @@ Dependencies:
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchTables } from "../../server-api/tables.js";
-import Sudo_Back from "./Sudo_Back.jsx";
 import "../stylesheets/sudo_mode.css";
 
 /*
-Purpose: Renders a page title, a Back button and the clickable list of database tables.
+Purpose: Renders the clickable list of database tables.
 Parameters:
-       title: page heading ("Data Manager" or "Inspector")
        basePath: path the table links open, for example "/sudo/data" (the table name is added at the end)
        hue: name of the accent colour of the page ("green", "peach", ...)
 Return value:
        type: JSX.Element
-       description: the table picker page
+       description: the table picker
 */
-function Table_Picker({ title, basePath, hue }) {
+function Table_Picker({ basePath, hue }) {
     const navigate = useNavigate();
 
     const [tables, setTables] = useState([]);
@@ -58,17 +56,7 @@ function Table_Picker({ title, basePath, hue }) {
     }, [attempt, navigate]);
 
     return (
-        <main className="sudo-page" style={{ "--hue-page": `var(--${hue})` }}>
-            <header className="sudo-header">
-                <div className="sudo-heading">
-                    <h1 className="sudo-title sudo-title-hue">{title}</h1>
-                </div>
-            </header>
-
-            <div className="sudo-toolbar">
-                <Sudo_Back fallback="/sudo" label="Back to Sudo Mode" />
-            </div>
-
+        <div className="sudo-embed">
             <section className="sudo-section" aria-labelledby="sudo-tables-heading">
                 <div className="sudo-section-head">
                     <h2 id="sudo-tables-heading" className="sudo-section-title">Choose a table</h2>
@@ -114,7 +102,7 @@ function Table_Picker({ title, basePath, hue }) {
                     </ul>
                 )}
             </section>
-        </main>
+        </div>
     );
 }
 

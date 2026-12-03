@@ -143,7 +143,7 @@ CarolinDump/
 | `/building/:buildingId` | `Building_Current` | Sortable list of a building's bathrooms |
 | `/auth/callback` | `Login_Google` | Google sign-in landing page |
 | `/reviews`, `/reviews/submit` | Placeholder | Not built yet |
-| `/sudo` | `Sudo_Mode` | Admin only; two pill buttons: Data Manager and Inspector |
+| `/sudo` | `Sudo_Mode` | Admin only; tabbed workspace (Inspector, Data Manager); the tool opens in the panel under the tabs, and the routes below nest inside it |
 | `/sudo/data` | `Data_Manager` | Admin only; pick any table to manage |
 | `/sudo/data/:tableName` | `Table_Browser` (manage) | Rows of the table with Add, Edit and Delete |
 | `/sudo/data/:tableName/edit` | `Data_Editor` | Universal add/edit form for any table (`?key=` selects the row to edit) |

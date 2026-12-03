@@ -14,12 +14,13 @@ import "../stylesheets/sudo_mode.css";
 Purpose: Renders the Back pill button.
 Parameters:
        fallback: path to open when there is no previous in-app page
+       exact: when true, always opens the fallback page (used inside the tabbed Sudo Mode, where history mixes tabs)
        label: accessible name of the button
 Return value:
        type: JSX.Element
        description: the Back button
 */
-function Sudo_Back({ fallback = "/sudo", label = "Back" }) {
+function Sudo_Back({ fallback = "/sudo", label = "Back", exact = false }) {
     const navigate = useNavigate();
 
     /*
@@ -30,7 +31,7 @@ function Sudo_Back({ fallback = "/sudo", label = "Back" }) {
            description: NULL
     */
     const handleBack = () => {
-        if (window.history.state?.idx > 0) {
+        if (!exact && window.history.state?.idx > 0) {
             navigate(-1);
         } else {
             navigate(fallback);

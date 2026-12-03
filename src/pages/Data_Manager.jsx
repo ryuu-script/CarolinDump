@@ -1,5 +1,5 @@
 /*
-Purpose: Data Manager start page: pick any table, then add, edit or delete its rows.
+Purpose: Data Manager tab content: pick any table, then add, edit or delete its rows.
 Dependencies:
          JSX: components/Table_Picker.jsx
          CSS: NULL
@@ -17,7 +17,7 @@ Return value:
        description: the Data Manager start page
 */
 function Data_Manager() {
-    return <Table_Picker title="Data Manager" basePath="/sudo/data" hue="green" />;
+    return <Table_Picker basePath="/sudo/data" hue="green" />;
 }
 
 export default Data_Manager;

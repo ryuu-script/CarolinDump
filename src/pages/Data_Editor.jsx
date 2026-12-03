@@ -198,18 +198,18 @@ function Data_Editor() {
     const flagColumn = table?.softDelete?.column;
 
     return (
-        <main className="sudo-page is-narrow">
+        <div className="sudo-embed is-narrow">
             <header className="sudo-header">
                 <div className="sudo-heading">
-                    <p className="dm-crumb">{`Data Manager › ${tableName}`}</p>
-                    <h1 className="sudo-title sudo-title-hue" style={{ "--hue-page": `var(--${editing ? "yellow" : "green"})` }}>
+                    <p className="dm-crumb">{tableName}</p>
+                    <h2 className="sudo-title sudo-title-hue" style={{ "--hue-page": `var(--${editing ? "yellow" : "green"})` }}>
                         {editing ? "Edit row" : "Add row"}
-                    </h1>
+                    </h2>
                 </div>
             </header>
 
             <div className="sudo-toolbar">
-                <Sudo_Back fallback={listPath} label="Back to table" />
+                <Sudo_Back exact fallback={listPath} label="Back to table" />
             </div>
 
             {status === "loading" ? (
@@ -246,7 +246,7 @@ function Data_Editor() {
                     </div>
                 </form>
             )}
-        </main>
+        </div>
     );
 }
 

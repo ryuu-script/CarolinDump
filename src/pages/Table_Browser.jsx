@@ -132,16 +132,15 @@ function Table_Browser({ mode }) {
     }, [confirm, busy, tableName, table, navigate]);
 
     return (
-        <main className="sudo-page is-wide">
+        <div className="sudo-embed">
             <header className="sudo-header">
                 <div className="sudo-heading">
-                    <p className="dm-crumb">{manage ? "Data Manager" : "Inspector"}</p>
-                    <h1 className="sudo-title sudo-title-hue" style={{ "--hue-page": `var(--${manage ? "green" : "peach"})` }}>{tableName}</h1>
+                    <h2 className="sudo-title sudo-title-hue" style={{ "--hue-page": `var(--${manage ? "green" : "peach"})` }}>{tableName}</h2>
                 </div>
             </header>
 
             <div className="sudo-toolbar">
-                <Sudo_Back fallback={base} label="Back to table list" />
+                <Sudo_Back exact fallback={base} label="Back to table list" />
                 <div className="dm-toolbar-end">
                     <input
                         className="dm-input dm-search"
@@ -263,7 +262,7 @@ function Table_Browser({ mode }) {
                     </div>
                 </div>
             )}
-        </main>
+        </div>
     );
 }
 

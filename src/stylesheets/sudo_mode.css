@@ -2,7 +2,7 @@
 Dependencies: global.css
         Components: NULL
         Components: Sudo_Back.jsx, Table_Picker.jsx
-        Pages: Sudo_Mode.jsx
+        Pages: Sudo_Mode.jsx, Table_Browser.jsx, Data_Editor.jsx
 */
 
 /*
@@ -141,55 +141,94 @@ Section: Sections
 }
 
 /*
-Section: Admin Tool Pills
+Section: Tabs & Panel (browser-style tabs attached to the content below)
 */
-.sudo-tools {
+.sudo-workspace {
+    --panel-bg: color-mix(in srgb, var(--hue) 4%, var(--base));
+    --panel-border: color-mix(in srgb, var(--hue) 45%, var(--border));
     display: flex;
-    flex-wrap: nowrap;
-    gap: calc(var(--u) * 0.85);
-    padding-top: calc(var(--u) * 0.5);
+    flex-direction: column;
 }
 
-.sudo-pill {
-    --hue: var(--accent); /* each pill sets its own colour (see Sudo_Mode.jsx) */
-    flex: 1 1 0;
-    min-width: 0;
+.sudo-tabs {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: calc(var(--u) * 0.3);
+    margin-bottom: -1px; /* the active tab overlaps the panel's top border */
+}
+
+.sudo-tab {
+    --hue: var(--accent); /* each tab sets its own colour (see Sudo_Mode.jsx) */
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: calc(var(--u) * 3.6);
-    padding: 0 calc(var(--u) * 1.2);
+    min-height: calc(var(--u) * 2.3);
+    padding: 0 calc(var(--u) * 1.1);
     font-family: var(--sans);
-    font-size: calc(var(--u) * 1.2);
+    font-size: calc(var(--u) * 1);
     font-weight: 600;
-    text-align: center;
+    white-space: nowrap;
     text-decoration: none;
-    color: var(--hue);
-    background: var(--btn-bg);
-    border: 1px solid color-mix(in srgb, var(--hue) 45%, var(--border));
-    border-radius: 999px;
-    box-shadow: var(--shadow);
+    color: color-mix(in srgb, var(--hue) 70%, var(--muted));
+    background: var(--mantle);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    margin-bottom: 1px; /* sits just above the panel's top line so the line runs unbroken under inactive tabs */
+    border-radius: calc(var(--u) * 0.75) calc(var(--u) * 0.75) 0 0;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.sudo-tab.is-active {
+    min-height: calc(var(--u) * 2.8);
+    padding-bottom: 1px; /* covers the panel's top border so tab and panel read as one shape */
+    margin-bottom: 0;
+    color: var(--hue);
+    background: var(--panel-bg);
+    border-color: var(--panel-border);
 }
 
 @media (hover: hover) {
-    .sudo-pill:hover {
-        background: var(--hue);
-        border-color: var(--hue);
-        color: var(--on-accent);
-        transform: translateY(-1px);
+    .sudo-tab:not(.is-active):hover {
+        color: var(--hue);
+        background: color-mix(in srgb, var(--hue) 10%, var(--mantle));
     }
 }
 
-.sudo-pill:active {
-    transform: scale(0.97);
+.sudo-tab:focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: -2px;
 }
 
-.sudo-pill:focus-visible {
-    outline: 2px solid var(--hue);
-    outline-offset: 2px;
+.sudo-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--u);
+    padding: calc(var(--u) * 1.25);
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 0 calc(var(--u) * 1.1) calc(var(--u) * 1.1) calc(var(--u) * 1.1); /* square corner under the first tab */
+    box-shadow: var(--shadow);
+    min-width: 0;
+}
+
+/* Content shown inside the panel (table list, rows, editor form) */
+.sudo-embed {
+    display: flex;
+    flex-direction: column;
+    gap: var(--u);
+    min-width: 0;
+}
+
+.sudo-embed.is-narrow {
+    width: min(100%, calc(var(--u) * 44));
+}
+
+.sudo-embed .sudo-title {
+    font-size: calc(var(--u) * 1.7);
 }
 
 /*
@@ -319,7 +358,7 @@ Section: Status Messages
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sudo-back-btn, .sudo-pill, .sudo-table-item,
+    .sudo-back-btn, .sudo-tab, .sudo-table-item,
     .sudo-table-arrow, .sudo-retry { transition: none; }
     .sudo-table-list li { animation: none; }
 }

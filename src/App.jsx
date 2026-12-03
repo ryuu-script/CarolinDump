@@ -58,13 +58,15 @@ function App() {
                 <Route path="/auth/callback" element={<Login_Google />} />
                 <Route path="/reviews" element={<User_Reviews />} />
                 <Route path="/reviews/submit" element={<Submit_Review />} />
-                <Route path="/sudo" element={<RequireAdmin><Sudo_Mode /></RequireAdmin>} />
                 <Route path="/sudo/reviews" element={<RequireAdmin><Review_Inspection /></RequireAdmin>} />
-                <Route path="/sudo/data" element={<RequireAdmin><Data_Manager /></RequireAdmin>} />
-                <Route path="/sudo/data/:tableName" element={<RequireAdmin><Table_Browser mode="manage" /></RequireAdmin>} />
-                <Route path="/sudo/data/:tableName/edit" element={<RequireAdmin><Data_Editor /></RequireAdmin>} />
-                <Route path="/sudo/inspector" element={<RequireAdmin><Inspector /></RequireAdmin>} />
-                <Route path="/sudo/inspector/:tableName" element={<RequireAdmin><Table_Browser mode="inspect" /></RequireAdmin>} />
+                <Route path="/sudo" element={<RequireAdmin><Sudo_Mode /></RequireAdmin>}>
+                    <Route index element={<Inspector />} />
+                    <Route path="inspector" element={<Inspector />} />
+                    <Route path="inspector/:tableName" element={<Table_Browser mode="inspect" />} />
+                    <Route path="data" element={<Data_Manager />} />
+                    <Route path="data/:tableName" element={<Table_Browser mode="manage" />} />
+                    <Route path="data/:tableName/edit" element={<Data_Editor />} />
+                </Route>
                 <Route path="/placeholder" element={<PlaceholderPage />} />
             </Routes>
             )}

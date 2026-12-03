@@ -37,6 +37,16 @@ Return value:
 const keyOf = (loc) => loc.pathname + loc.search;
 
 /*
+Purpose: Tells whether an address is one of the Sudo Mode tool views, which swap inside one page (the tabs stay put) and so should not fade.
+Parameters:
+       loc: router location object
+Return value:
+       type: boolean
+       description: true for /sudo and the Inspector / Data Manager views under it
+*/
+const isSudoView = (loc) => /^\/sudo(\/(inspector|data)(\/|$)|$)/.test(loc.pathname);
+
+/*
 Purpose: Keeps the old page on screen while it fades out, then swaps in and fades in the new page whenever the URL changes.
 Parameters:
        children: function that receives the location to show and returns the routes
@@ -51,6 +61,12 @@ function PageTransition({ children }) {
 
     useEffect(() => {
         if (keyOf(location) === keyOf(shown)) return;
+
+        // Switching between Sudo Mode tools only changes the panel: swap instantly, no fade
+        if (isSudoView(location) && isSudoView(shown)) {
+            setShown(location);
+            return;
+        }
 
         if (prefersReducedMotion()) {
             setShown(location);

@@ -1,5 +1,5 @@
 /*
-Purpose: Inspector start page: pick any table to look at its rows (read-only).
+Purpose: Inspector tab content: pick any table to look at its rows (read-only).
 Dependencies:
          JSX: components/Table_Picker.jsx
          CSS: NULL
@@ -17,7 +17,7 @@ Return value:
        description: the Inspector start page
 */
 function Inspector() {
-    return <Table_Picker title="Inspector" basePath="/sudo/inspector" hue="peach" />;
+    return <Table_Picker basePath="/sudo/inspector" hue="peach" />;
 }
 
 export default Inspector;
