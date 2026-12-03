@@ -1,8 +1,8 @@
 /*
-Purpose: Runs the Express API: serves bathroom data and published reviews, accepts verified student reviews (held until an admin approves them), verifies admin logins, and gives admins the Sudo Mode tools: the table list and review inspection (accept, or reject with an email to the reviewer through Gmail; rejected reviews are hidden, not deleted).
+Purpose: Runs the Express API: serves bathroom data and published reviews, accepts verified student reviews (held until an admin approves them), verifies admin logins, and gives admins the Sudo Mode tools: the table list, review inspection, and the Data Manager / Inspector routes that add, edit, delete and view rows of any table (accept, or reject with an email to the reviewer through Gmail; rejected reviews are hidden, not deleted).
 Dependencies:
          JSX: NULL
-         JS: password_manager.js
+         JS: password_manager.js, admin_data_routes.js
 */
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ import cors from "cors";
 import mysql from "mysql2/promise";
 import nodemailer from "nodemailer";
 import { verifyPassword, DUMMY_HASH } from "./password_manager.js";
+import { registerAdminDataRoutes } from "./admin_data_routes.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 
@@ -723,6 +724,9 @@ app.get("/api/admin/tables", requireAdmin, async (req, res) => {
         return res.status(500).json({ error: "Database error" });
     }
 });
+
+// Data Manager and Inspector: generic routes that work on any table (see admin_data_routes.js).
+registerAdminDataRoutes(app, { pool, requireAdmin });
 
 const port = Number(process.env.PORT ?? 3001);
 const dist = fileURLToPath(new URL("../dist", import.meta.url));

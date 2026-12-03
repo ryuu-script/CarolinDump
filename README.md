@@ -93,6 +93,9 @@ CarolinDump/
 │   ├── server_connect.js     # API server, also serves the built frontend
 │   ├── bathrooms.js          # Frontend helper for fetching bathroom data
 │   ├── database_seeder.js    # Creates tables and seeds sample data
+│   ├── column_rules.js       # Column types, typing filters and validation (shared by server and browser)
+│   ├── admin_data_routes.js  # Data Manager / Inspector API for any table
+│   ├── data_manager.js       # Frontend helper for those routes
 │   └── password_manager.js   # Password hashing and verification
 ├── src/
 │   ├── assets/               # Images (logo, guest avatar)
@@ -140,7 +143,13 @@ CarolinDump/
 | `/building/:buildingId` | `Building_Current` | Sortable list of a building's bathrooms |
 | `/auth/callback` | `Login_Google` | Google sign-in landing page |
 | `/reviews`, `/reviews/submit` | Placeholder | Not built yet |
-| `/sudo` | Placeholder | Admin only; not built yet |
+| `/sudo` | `Sudo_Mode` | Admin only; two pill buttons: Data Manager and Inspector |
+| `/sudo/data` | `Data_Manager` | Admin only; pick any table to manage |
+| `/sudo/data/:tableName` | `Table_Browser` (manage) | Rows of the table with Add, Edit and Delete |
+| `/sudo/data/:tableName/edit` | `Data_Editor` | Universal add/edit form for any table (`?key=` selects the row to edit) |
+| `/sudo/inspector` | `Inspector` | Admin only; pick any table to view |
+| `/sudo/inspector/:tableName` | `Table_Browser` (inspect) | Read-only rows of the table with search |
+| `/sudo/reviews` | `Review_Inspection` | Accept or reject submitted reviews (no longer linked from Sudo Mode) |
 
 ### API
 
@@ -148,6 +157,20 @@ CarolinDump/
 | --- | --- | --- |
 | `GET` | `/api/bathrooms/:building` | All bathrooms for a building code (`LB`, `AF`, `MR`, `CHURCH`, `JB`, `ES`, `FO`, `EO`, `SM`, `PE`, `RH`) |
 | `POST` | `/api/admin/login` | Verifies admin credentials; limited to 5 failed attempts per 10 minutes |
+| `GET` | `/api/admin/tables` | Admin only. Every table with its row count |
+| `GET` | `/api/admin/tables/:name/schema` | Admin only. A table's columns, key and deleted-or-not column |
+| `GET` | `/api/admin/tables/:name/rows` | Admin only. One page of rows (`?page=&pageSize=&q=`) |
+| `GET` | `/api/admin/tables/:name/row` | Admin only. One row by key (`?key={"id":"1"}`) |
+| `POST` / `PATCH` / `DELETE` | `/api/admin/tables/:name/rows` | Admin only. Add, edit, or delete a row of any table |
+
+### Data Manager and Inspector
+
+Both tools read each table's columns straight from the database (`information_schema`), so **a table added later works with no code changes**.
+
+- **Inspector** is read-only: view and search any table.
+- **Data Manager** adds, edits and deletes rows through one universal editor. Every column gets an input that matches its type: number columns refuse letters and symbols while typing, text columns stop at their maximum length, enum/set columns show their options, dates use pickers, and values are checked again on the server.
+- **The deleted-or-not column** (a `TINYINT(1)` named like `is_visible`, `is_deleted`, `deleted`, `hidden`, `active`...; see `FLAG_ALIVE_NAMES` / `FLAG_DEAD_NAMES` in `server-api/column_rules.js`) can never be typed into. New rows get the "in use" value automatically, and **Delete** only flips it to the "deleted" value, so the row stays in the database. Tables without such a column lose the row permanently after a confirmation.
+- Auto-numbered, calculated and auto-updating columns are read-only; key columns can't be changed while editing; `password_hash` is entered as a password and hashed by the server; an admin can't delete the account they are signed in with.
 
 In production the same Express server also serves the built frontend from `dist/`.
 
