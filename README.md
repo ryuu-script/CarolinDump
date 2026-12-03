@@ -393,7 +393,7 @@ The production app runs on the school server at `~/carolindump.dcism.org/Carolin
 | 2 | _Rubi, Joshua Stephen Dale_ | _Developer_ | [@Lostconfii](https://github.com/Lostconfii) |
 | 3 | _Perilla, Leopert Bryan_ | _Developer_ | [@httpsleobryn](https://github.com/httpsleobryn) |
 | 4 | _Dominguez, Jireh_ | _Developer_ | [@KyojuroRengoku-sudo](https://github.com/KyojuroRengoku-sudo) |
-| 5 | _Taoy, Lance Vincent_ | _Documentation Specialist_ | [@username](https://github.com/username) |
+| 5 | _Taoy, Lance Vincent_ | _Documentation Specialist_ | [@SamDoesMC](https://github.com/SamDoesMC) |
 
 
 ---
