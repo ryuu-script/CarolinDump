@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS bathrooms (
     img1       VARCHAR(500) NULL DEFAULT NULL,
     img2       VARCHAR(500) NULL DEFAULT NULL,
     img3       VARCHAR(500) NULL DEFAULT NULL,
+    is_visible TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_bathroom_unit (building, room_code, unit)
@@ -171,6 +172,7 @@ CREATE TABLE IF NOT EXISTS admins (
     id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     email         VARCHAR(255) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
+    is_visible    TINYINT(1) NOT NULL DEFAULT 1,
     created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_admin_email (email)
 )`;
@@ -195,6 +197,24 @@ async function migrateReviewColumns(db) {
     if (visibleCols.length === 0) {
         await db.query("ALTER TABLE reviews ADD COLUMN is_visible TINYINT(1) NOT NULL DEFAULT 1 AFTER status");
         console.log("Seeder: added reviews.is_visible (existing reviews stay visible).");
+    }
+}
+
+/*
+Purpose: Upgrades an older table by adding the is_visible column (1 = shown, 0 = deleted from the Data Manager but kept in the database). Rows that already exist stay visible.
+Parameters:
+       db: open mysql2 connection
+       table: name of the table to upgrade ("bathrooms" or "admins")
+       after: name of the column the new column is placed after
+Return value:
+       type: Promise<void>
+       description: resolves after logging when the column was added
+*/
+async function migrateVisibleColumn(db, table, after) {
+    const [cols] = await db.query(`SHOW COLUMNS FROM \`${table}\` LIKE 'is_visible'`);
+    if (cols.length === 0) {
+        await db.query(`ALTER TABLE \`${table}\` ADD COLUMN is_visible TINYINT(1) NOT NULL DEFAULT 1 AFTER \`${after}\``);
+        console.log(`Seeder: added ${table}.is_visible (existing rows stay visible).`);
     }
 }
 
@@ -261,7 +281,9 @@ async function main() {
         await db.query(CREATE_BATHROOMS);
         await db.query(CREATE_REVIEWS);
         await migrateReviewColumns(db);
+        await migrateVisibleColumn(db, "bathrooms", "img3");
         await seedAdmins(db);
+        await migrateVisibleColumn(db, "admins", "password_hash");
 
         if (force) {
             console.log("--force given: clearing reviews and bathrooms.");

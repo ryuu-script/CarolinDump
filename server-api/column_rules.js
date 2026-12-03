@@ -13,6 +13,8 @@ export const FLAG_DEAD_NAMES = /^(is_)?(deleted|removed|hidden|archived)$/i;
 
 // Columns holding password hashes: shown masked, typed as a password, and hashed by the server before saving.
 export const SECRET_COLUMNS = /^password_hash$/i;
+// Columns that hold pictures (img1, image_url, photo, ...): their values are links, so sorting by them is pointless
+export const IMAGE_COLUMNS = /^(img|image|photo|picture|pic|thumbnail)/i;
 
 const INT_RANGES = {
     tinyint: { signed: ["-128", "127"], unsigned: ["0", "255"] },
@@ -122,6 +124,17 @@ export function describeColumn(c) {
 
     return spec;
 }
+
+/*
+Purpose: Tells whether the rows can be sorted by a column: not passwords, picture links, binary or unsupported values.
+Parameters:
+       col: one column description from describeColumn
+Return value:
+       type: boolean
+       description: true when the column header may be clicked to sort
+*/
+export const isSortableColumn = (col) =>
+    !col.secret && col.kind !== "binary" && col.kind !== "unsupported" && !IMAGE_COLUMNS.test(col.name);
 
 /*
 Purpose: Describes a whole table from its column list: every column, the primary key, and which column (if any) says whether a row is deleted. Also decides which columns an admin is not allowed to type into.

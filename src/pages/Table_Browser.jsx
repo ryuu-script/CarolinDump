@@ -3,12 +3,13 @@ Purpose: Shows the rows of any table in pages with a search box. In "inspect" mo
 Dependencies:
          JSX: components/Sudo_Back.jsx
          CSS: stylesheets/sudo_mode.css, stylesheets/data_manager.css
-         JS: server-api/data_manager.js
+         JS: server-api/data_manager.js, server-api/column_rules.js
 */
 
 // imports
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { isSortableColumn } from "../../server-api/column_rules.js";
 import { deleteRow, fetchTableRows, rowKey } from "../../server-api/data_manager.js";
 import Sudo_Back from "../components/Sudo_Back.jsx";
 import "../stylesheets/sudo_mode.css";
@@ -40,12 +41,12 @@ function Cell({ column, value, softDelete }) {
 Purpose: Renders the table page for the Inspector or the Data Manager.
 Parameters:
        mode: "inspect" for the read-only Inspector, "manage" for the Data Manager
+       tableName: the table to show
 Return value:
        type: JSX.Element
        description: the table page
 */
-function Table_Browser({ mode }) {
-    const { tableName } = useParams();
+function Table_BrowserView({ mode, tableName }) {
     const navigate = useNavigate();
     const location = useLocation();
     const manage = mode === "manage";
@@ -54,6 +55,7 @@ function Table_Browser({ mode }) {
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [query, setQuery] = useState("");
+    const [sort, setSort] = useState(null); // null = default order, otherwise { column, dir: "asc" | "desc" }
     const [data, setData] = useState(null);
     const [status, setStatus] = useState("loading");
     const [error, setError] = useState("");
@@ -78,7 +80,7 @@ function Table_Browser({ mode }) {
         setStatus("loading");
         setError("");
 
-        fetchTableRows(tableName, { page, pageSize: PAGE_SIZE, q: query, signal: controller.signal })
+        fetchTableRows(tableName, { page, pageSize: PAGE_SIZE, q: query, sort: sort?.column, dir: sort?.dir, signal: controller.signal })
             .then((result) => {
                 setData(result);
                 setStatus("ready");
@@ -94,12 +96,29 @@ function Table_Browser({ mode }) {
             });
 
         return () => controller.abort();
-    }, [tableName, page, query, attempt, navigate]);
+    }, [tableName, page, query, sort, attempt, navigate]);
 
     // Clear the "saved" message that the editor page passes along
     useEffect(() => {
         if (location.state?.notice) navigate(location.pathname, { replace: true, state: null });
     }, [location, navigate]);
+
+    /*
+    Purpose: Sorts by the clicked column (ascending first); clicking the same column again switches between ascending and descending.
+    Parameters:
+           columnName: name of the clicked column
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleSort = (columnName) => {
+        setSort((current) =>
+            current?.column === columnName
+                ? { column: columnName, dir: current.dir === "asc" ? "desc" : "asc" }
+                : { column: columnName, dir: "asc" }
+        );
+        setPage(1);
+    };
 
     const table = data?.table;
     const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -117,7 +136,7 @@ function Table_Browser({ mode }) {
         setDeleteError("");
         try {
             const result = await deleteRow(tableName, rowKey(table, confirm));
-            setNotice(result.mode === "soft" ? "Row deleted (marked as deleted, still in the database)." : "Row permanently deleted.");
+            setNotice("Row deleted (hidden from the app, still in the database).");
             setConfirm(null);
             setAttempt((n) => n + 1);
         } catch (err) {
@@ -163,6 +182,12 @@ function Table_Browser({ mode }) {
                 </div>
             )}
 
+            {manage && table && table.editable && !table.softDelete && (
+                <div className="dm-notice is-warn" role="status">
+                    This table has no deleted-or-not column, so its rows can be added and edited but not deleted.
+                </div>
+            )}
+
             {manage && table && !table.editable && (
                 <div className="dm-notice is-warn" role="status">
                     This table has no usable primary key, so rows can be added but not edited or deleted.
@@ -191,11 +216,33 @@ function Table_Browser({ mode }) {
                                 <thead>
                                     <tr>
                                         {manage && table.editable && <th className="dm-actions-head" scope="col">Actions</th>}
-                                        {table.columns.map((col) => (
-                                            <th key={col.name} scope="col" title={col.sqlType}>
-                                                {col.name}{col.primary ? " 🔑" : ""}
-                                            </th>
-                                        ))}
+                                        {table.columns.map((col) => {
+                                            const active = sort?.column === col.name;
+                                            return (
+                                                <th
+                                                    key={col.name}
+                                                    scope="col"
+                                                    title={col.sqlType}
+                                                    aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+                                                >
+                                                    {isSortableColumn(col) ? (
+                                                        <button
+                                                            type="button"
+                                                            className={`dm-sort${active ? " is-active" : ""}`}
+                                                            onClick={() => handleSort(col.name)}
+                                                            title={active ? `Sorted ${sort.dir === "asc" ? "A to Z" : "Z to A"}, click to reverse` : `Sort by ${col.name}`}
+                                                        >
+                                                            <span>{col.name}</span>
+                                                            <span className="dm-sort-arrow" aria-hidden="true">
+                                                                {active ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}
+                                                            </span>
+                                                        </button>
+                                                    ) : (
+                                                        col.name
+                                                    )}
+                                                </th>
+                                            );
+                                        })}
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -206,20 +253,24 @@ function Table_Browser({ mode }) {
                                             <tr key={key ? JSON.stringify(key) : index} className={deleted ? "is-deleted" : ""}>
                                                 {manage && table.editable && (
                                                     <td className="dm-actions">
-                                                        <Link
-                                                            className="dm-btn is-small is-yellow"
-                                                            to={`${base}/${encodeURIComponent(tableName)}/edit?key=${encodeURIComponent(JSON.stringify(key))}`}
-                                                        >
-                                                            Edit
-                                                        </Link>
                                                         {deleted ? (
                                                             <span className="dm-tag">Deleted</span>
                                                         ) : (
-                                                            <button type="button" className="dm-btn is-small is-red" onClick={() => { setDeleteError(""); setConfirm(row); }}>
-                                                                Delete
-                                                            </button>
+                                                            <>
+                                                                <Link
+                                                                    className="dm-btn is-small is-yellow"
+                                                                    to={`${base}/${encodeURIComponent(tableName)}/edit?key=${encodeURIComponent(JSON.stringify(key))}`}
+                                                                >
+                                                                    Edit
+                                                                </Link>
+                                                                {table.softDelete && (
+                                                                    <button type="button" className="dm-btn is-small is-red" onClick={() => { setDeleteError(""); setConfirm(row); }}>
+                                                                        Delete
+                                                                    </button>
+                                                                )}
+                                                            </>
                                                         )}
-                                                    </td>
+                                                </td>
                                                 )}
                                                 {table.columns.map((col) => (
                                                     <td key={col.name}><Cell column={col} value={row[col.name]} softDelete={table.softDelete} /></td>
@@ -242,14 +293,12 @@ function Table_Browser({ mode }) {
                 </>
             )}
 
-            {confirm && table && (
+            {confirm && table && table.softDelete && (
                 <div className="dm-overlay" role="presentation" onClick={() => !busy && setConfirm(null)}>
                     <div className="dm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dm-confirm-title" onClick={(e) => e.stopPropagation()}>
                         <h2 id="dm-confirm-title" className="dm-dialog-title">Delete this row?</h2>
                         <p className="dm-dialog-text">
-                            {table.softDelete
-                                ? `It will be marked as deleted (${table.softDelete.column} = ${table.softDelete.deleted}) and hidden. The data stays in the database.`
-                                : "This table can't hide rows, so the row will be permanently removed. This can't be undone."}
+                            {`It will be marked as deleted (${table.softDelete.column} = ${table.softDelete.deleted}) and hidden from the app and from editing. The data stays in the database.`}
                         </p>
                         <p className="dm-dialog-row">
                             {table.primaryKey.map((name) => `${name}: ${confirm[name]}`).join(", ")}
@@ -264,6 +313,19 @@ function Table_Browser({ mode }) {
             )}
         </div>
     );
+}
+
+/*
+Purpose: Shows the table page and starts it fresh (search, page, sorting) whenever another table or the other tool is opened.
+Parameters:
+       mode: "inspect" for the read-only Inspector, "manage" for the Data Manager
+Return value:
+       type: JSX.Element
+       description: the table page
+*/
+function Table_Browser({ mode }) {
+    const { tableName } = useParams();
+    return <Table_BrowserView key={`${mode}:${tableName}`} mode={mode} tableName={tableName} />;
 }
 
 export default Table_Browser;

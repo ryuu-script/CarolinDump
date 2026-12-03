@@ -5,7 +5,7 @@ Dependencies:
          JS: column_rules.js, password_manager.js
 */
 
-import { describeTable, checkField, isBlank, validateValue } from "./column_rules.js";
+import { describeTable, checkField, isBlank, isSortableColumn, validateValue } from "./column_rules.js";
 import { hashPassword } from "./password_manager.js";
 
 const PAGE_SIZE_MAX = 200;
@@ -256,7 +256,7 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
         res.json(table);
     }));
 
-    // One page of rows (newest key first), optionally filtered by a search text.
+    // One page of rows (newest key first unless ?sort=column&dir=asc|desc is given), optionally filtered by a search text.
     app.get(`${base}/rows`, requireAdmin, safe(async (req, res) => {
         const table = await loadTable(pool, req.params.name);
         if (!table) throw httpError(404, "That table doesn't exist.");
@@ -277,7 +277,16 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
         }
 
         const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM ${esc(table.name)} ${where}`, whereValues);
-        const order = table.primaryKey.length > 0 ? "ORDER BY " + table.primaryKey.map((name) => `${esc(name)} DESC`).join(", ") : "";
+
+        // Optional sorting: only a real, sortable column of this table is ever used (the name is checked, never pasted into SQL as typed).
+        const sortColumn = typeof req.query.sort === "string"
+            ? table.columns.find((col) => col.name === req.query.sort && isSortableColumn(col))
+            : null;
+        const direction = req.query.dir === "desc" ? "DESC" : "ASC";
+        // The key always comes last so rows with equal values keep a stable order between pages.
+        const orderParts = table.primaryKey.filter((name) => name !== sortColumn?.name).map((name) => `${esc(name)} DESC`);
+        if (sortColumn) orderParts.unshift(`${esc(sortColumn.name)} ${direction}`);
+        const order = orderParts.length > 0 ? "ORDER BY " + orderParts.join(", ") : "";
         const [rows] = await pool.query(
             `SELECT ${table.columns.map(selectExpr).join(", ")} FROM ${esc(table.name)} ${where} ${order} LIMIT ? OFFSET ?`,
             [...whereValues, pageSize, (page - 1) * pageSize]
@@ -300,6 +309,9 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
             where.values
         );
         if (!rows[0]) throw httpError(404, "That row no longer exists.");
+        if (table.softDelete && Number(rows[0][table.softDelete.column]) === table.softDelete.deleted) {
+            throw httpError(404, "That row was deleted, so it can't be edited.");
+        }
         res.json({ table, row: rows[0] });
     }));
 
@@ -325,9 +337,11 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
 
         const where = keyWhere(table, req.body?.key);
         const { names, values } = prepareUpdate(table, req.body?.values);
+        // A deleted (hidden) row can no longer be edited
+        const notDeleted = table.softDelete ? ` AND ${esc(table.softDelete.column)} <> ?` : "";
         const [result] = await pool.query(
-            `UPDATE ${esc(table.name)} SET ${names.map((name) => `${esc(name)} = ?`).join(", ")} WHERE ${where.sql}`,
-            [...values, ...where.values]
+            `UPDATE ${esc(table.name)} SET ${names.map((name) => `${esc(name)} = ?`).join(", ")} WHERE ${where.sql}${notDeleted}`,
+            [...values, ...where.values, ...(table.softDelete ? [table.softDelete.deleted] : [])]
         );
         if (result.affectedRows === 0) throw httpError(404, "That row no longer exists.");
 
@@ -342,17 +356,12 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
 
         const where = keyWhere(table, req.body?.key);
 
-        if (table.softDelete) {
-            const [result] = await pool.query(
-                `UPDATE ${esc(table.name)} SET ${esc(table.softDelete.column)} = ? WHERE ${where.sql}`,
-                [table.softDelete.deleted, ...where.values]
-            );
-            if (result.affectedRows === 0) throw httpError(404, "That row no longer exists.");
-            console.log(`[data-manager] ${req.admin.email} deleted (hid) a row in ${table.name}`);
-            return res.json({ ok: true, mode: "soft" });
+        // Rows are never removed from the database: "delete" only flips the table's deleted-or-not column.
+        if (!table.softDelete) {
+            throw httpError(400, "This table has no deleted-or-not column, so its rows can't be deleted here.");
         }
 
-        // Never let an admin remove the account they are signed in with (they could lock everyone out).
+        // Never let an admin hide the account they are signed in with (they could lock everyone out).
         if (table.name === "admins" && table.columns.some((col) => col.name === "email")) {
             const [own] = await pool.query(`SELECT email FROM ${esc(table.name)} WHERE ${where.sql} LIMIT 1`, where.values);
             if (own[0] && String(own[0].email).toLowerCase() === req.admin.email) {
@@ -360,9 +369,12 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
             }
         }
 
-        const [result] = await pool.query(`DELETE FROM ${esc(table.name)} WHERE ${where.sql} LIMIT 1`, where.values);
+        const [result] = await pool.query(
+            `UPDATE ${esc(table.name)} SET ${esc(table.softDelete.column)} = ? WHERE ${where.sql}`,
+            [table.softDelete.deleted, ...where.values]
+        );
         if (result.affectedRows === 0) throw httpError(404, "That row no longer exists.");
-        console.log(`[data-manager] ${req.admin.email} permanently deleted a row from ${table.name}`);
-        res.json({ ok: true, mode: "hard" });
+        console.log(`[data-manager] ${req.admin.email} deleted (hid) a row in ${table.name}`);
+        res.json({ ok: true, mode: "soft" });
     }));
 }

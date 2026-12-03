@@ -157,6 +157,51 @@ Section: Table Page
     background: var(--surface-0);
 }
 
+/* Clickable column headers (sorting) */
+.dm-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.4);
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.dm-sort-arrow {
+    font-size: 0.8em;
+    line-height: 1;
+    opacity: 0.35;
+    transition: opacity 0.2s, color 0.2s;
+}
+
+.dm-sort.is-active {
+    color: var(--lavender);
+}
+
+.dm-sort.is-active .dm-sort-arrow {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .dm-sort:hover {
+        color: var(--lavender);
+    }
+
+    .dm-sort:hover .dm-sort-arrow {
+        opacity: 1;
+    }
+}
+
+.dm-sort:focus-visible {
+    outline: 2px solid var(--lavender);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
 .dm-table tbody tr:last-child td {
     border-bottom: 0;
 }

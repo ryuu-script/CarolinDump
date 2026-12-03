@@ -58,14 +58,18 @@ export const fetchTableSchema = (table, { signal } = {}) => call(`${enc(table)}/
 Purpose: Loads one page of a table's rows together with the table description.
 Parameters:
        table: table name
-       options: { page?, pageSize?, q? (search text), signal? }
+       options: { page?, pageSize?, q? (search text), sort? (column name), dir? ("asc" or "desc"), signal? }
 Return value:
        type: Promise<{ table, rows, total, page, pageSize }>
        description: the rows of the page and how many rows match in total
 */
-export function fetchTableRows(table, { page = 1, pageSize = 25, q = "", signal } = {}) {
+export function fetchTableRows(table, { page = 1, pageSize = 25, q = "", sort = "", dir = "asc", signal } = {}) {
     const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (q) query.set("q", q);
+    if (sort) {
+        query.set("sort", sort);
+        query.set("dir", dir === "desc" ? "desc" : "asc");
+    }
     return call(`${enc(table)}/rows?${query}`, { signal });
 }
 

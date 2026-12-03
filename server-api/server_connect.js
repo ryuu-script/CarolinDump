@@ -199,7 +199,7 @@ app.get("/api/bathrooms/:table", async (req, res) => {
                 b.img2,
                 b.img3
             FROM bathrooms b
-            WHERE b.building = ?
+            WHERE b.building = ? AND b.is_visible = 1
             ORDER BY b.room_code, b.unit`,
             [building]
         );
@@ -244,7 +244,7 @@ app.get("/api/reviews", async (req, res) => {
                 b.unit
             FROM reviews r
             JOIN bathrooms b ON b.id = r.bathroom_id
-            WHERE r.status = 'accepted' AND r.is_visible = 1${building ? " AND b.building = ?" : ""}
+            WHERE r.status = 'accepted' AND r.is_visible = 1 AND b.is_visible = 1${building ? " AND b.building = ?" : ""}
             ORDER BY r.created_at DESC, r.id DESC
             LIMIT ${limit}`,
             building ? [building] : []
@@ -313,12 +313,12 @@ app.post("/api/reviews", async (req, res) => {
         let bathroomRows;
         if (hasValidId) {
             [bathroomRows] = await pool.execute(
-                "SELECT id, building, room_code, unit FROM bathrooms WHERE id = ? AND building = ? LIMIT 1",
+                "SELECT id, building, room_code, unit FROM bathrooms WHERE id = ? AND building = ? AND is_visible = 1 LIMIT 1",
                 [bathroomId, building]
             );
         } else {
             [bathroomRows] = await pool.execute(
-                "SELECT id, building, room_code, unit FROM bathrooms WHERE building = ? AND room_code = ? AND unit = ? LIMIT 1",
+                "SELECT id, building, room_code, unit FROM bathrooms WHERE building = ? AND room_code = ? AND unit = ? AND is_visible = 1 LIMIT 1",
                 [building, roomCode, unitName]
             );
         }
@@ -434,7 +434,7 @@ app.post("/api/admin/login", async (req, res) => {
     if (throttled(key)) return res.status(429).json({ error: "Too many attempts. Try again in a few minutes." });
 
     try {
-        const [rows] = await pool.execute("SELECT email, password_hash FROM admins WHERE email = ? LIMIT 1", [email]);
+        const [rows] = await pool.execute("SELECT email, password_hash FROM admins WHERE email = ? AND is_visible = 1 LIMIT 1", [email]);
         const admin = rows[0];
         const valid = verifyPassword(password, admin?.password_hash ?? DUMMY_HASH) && Boolean(admin);
         if (!valid) {
@@ -590,7 +590,7 @@ app.get("/api/admin/reviews", requireAdmin, async (req, res) => {
                 b.unit
             FROM reviews r
             JOIN bathrooms b ON b.id = r.bathroom_id
-            WHERE r.is_visible = 1
+            WHERE r.is_visible = 1 AND b.is_visible = 1
             ORDER BY r.created_at DESC, r.id DESC
             LIMIT ${limit}`
         );
