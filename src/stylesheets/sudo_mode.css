@@ -89,8 +89,8 @@ Section: Toolbar & Back Button
 }
 
 .sudo-back-icon {
-    width: 1.15em;
-    height: 1.15em;
+    width: 1.3em;
+    height: 1.3em;
     flex: none;
 }
 
@@ -101,6 +101,15 @@ Section: Toolbar & Back Button
         color: var(--on-accent);
         box-shadow: var(--shadow);
     }
+}
+
+/* Round X button */
+.sudo-back-btn {
+    width: calc(var(--u) * 2.5);
+    height: calc(var(--u) * 2.5);
+    padding: 0;
+    border-radius: 50%;
+    flex: none;
 }
 
 .sudo-back-btn:active {

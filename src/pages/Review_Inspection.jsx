@@ -473,10 +473,8 @@ function Review_Inspection() {
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <path d="M19 12H5" />
-                            <path d="M12 19l-7-7 7-7" />
+                            <path d="M6 6l12 12M18 6L6 18" />
                         </svg>
-                        <span>Back</span>
                     </button>
 
                     <p className="reviews-count" aria-live="polite">
