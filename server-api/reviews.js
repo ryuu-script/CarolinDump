@@ -33,9 +33,9 @@ export async function fetchReviews({ building, signal } = {}) {
 }
 
 /*
-Purpose: Submits a student's comfort room review with their Google ID token for backend verification.
+Purpose: Submits a comfort room review. A student sends their Google ID token for backend verification; a signed-in admin sends their admin session token instead (no Google account needed).
 Parameters:
-       payload: { building: string, bathroomId: number | null, room_code: string, unit: string, rating: number, comment: string, idToken: string }
+       payload: { building: string, bathroomId: number | null, room_code: string, unit: string, rating: number, comment: string, idToken: string (Google ID token or admin session token) }
 Return value:
        type: Promise<{ ok: true, review: Object } | { ok: false, status: number, error: string }>
        description: ok true with the saved review on success; otherwise ok false with the HTTP status and error message

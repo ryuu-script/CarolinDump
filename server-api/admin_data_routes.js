@@ -19,7 +19,7 @@ Return value:
        type: string
        description: the name wrapped in backticks, with any backtick doubled
 */
-const esc = (name) => "`" + String(name).replaceAll("`", "``") + "`";
+export const esc = (name) => "`" + String(name).replaceAll("`", "``") + "`";
 
 /*
 Purpose: Makes an error that carries an HTTP status, so a route can stop early with a clear message.
@@ -77,7 +77,7 @@ Return value:
        type: Promise<{ name, columns, primaryKey, softDelete, editable } | null>
        description: the table description, with the name as the database spells it
 */
-async function loadTable(pool, name) {
+export async function loadTable(pool, name) {
     const [tables] = await pool.query(
         "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'",
         [String(name)]
@@ -256,7 +256,7 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
         res.json(table);
     }));
 
-    // One page of rows (newest key first unless ?sort=column&dir=asc|desc is given), optionally filtered by a search text.
+    // One page of rows without the deleted ones (newest key first unless ?sort=column&dir=asc|desc is given), optionally filtered by a search text.
     app.get(`${base}/rows`, requireAdmin, safe(async (req, res) => {
         const table = await loadTable(pool, req.params.name);
         if (!table) throw httpError(404, "That table doesn't exist.");
@@ -265,16 +265,22 @@ export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
         const pageSize = clampInt(req.query.pageSize, 1, PAGE_SIZE_MAX, 25);
         const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
 
-        let where = "";
+        // Rows marked as deleted (deleted-or-not column = deleted) are never listed.
+        const conditions = [];
         const whereValues = [];
+        if (table.softDelete) {
+            conditions.push(`${esc(table.softDelete.column)} = ?`);
+            whereValues.push(table.softDelete.alive);
+        }
         if (q) {
             const like = `%${q.replace(/[\\%_]/g, (ch) => "\\" + ch)}%`;
-            const searchable = table.columns.filter((col) => !col.secret && col.kind !== "binary" && col.kind !== "unsupported");
+            const searchable = table.columns.filter((col) => !col.secret && !col.flag && col.kind !== "binary" && col.kind !== "unsupported");
             if (searchable.length > 0) {
-                where = "WHERE " + searchable.map((col) => `CAST(${esc(col.name)} AS CHAR) LIKE ?`).join(" OR ");
+                conditions.push("(" + searchable.map((col) => `CAST(${esc(col.name)} AS CHAR) LIKE ?`).join(" OR ") + ")");
                 whereValues.push(...searchable.map(() => like));
             }
         }
+        const where = conditions.length > 0 ? "WHERE " + conditions.join(" AND ") : "";
 
         const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM ${esc(table.name)} ${where}`, whereValues);
 

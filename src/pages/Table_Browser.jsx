@@ -121,6 +121,7 @@ function Table_BrowserView({ mode, tableName }) {
     };
 
     const table = data?.table;
+    const shownColumns = table ? table.columns.filter((col) => !col.flag) : []; // the deleted-or-not column is never shown
     const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
     /*
@@ -135,7 +136,7 @@ function Table_BrowserView({ mode, tableName }) {
         setBusy(true);
         setDeleteError("");
         try {
-            const result = await deleteRow(tableName, rowKey(table, confirm));
+            await deleteRow(tableName, rowKey(table, confirm));
             setNotice("Row deleted (hidden from the app, still in the database).");
             setConfirm(null);
             setAttempt((n) => n + 1);
@@ -216,7 +217,7 @@ function Table_BrowserView({ mode, tableName }) {
                                 <thead>
                                     <tr>
                                         {manage && table.editable && <th className="dm-actions-head" scope="col">Actions</th>}
-                                        {table.columns.map((col) => {
+                                        {shownColumns.map((col) => {
                                             const active = sort?.column === col.name;
                                             return (
                                                 <th
@@ -272,7 +273,7 @@ function Table_BrowserView({ mode, tableName }) {
                                                         )}
                                                 </td>
                                                 )}
-                                                {table.columns.map((col) => (
+                                                {shownColumns.map((col) => (
                                                     <td key={col.name}><Cell column={col} value={row[col.name]} softDelete={table.softDelete} /></td>
                                                 ))}
                                             </tr>

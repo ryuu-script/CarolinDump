@@ -195,8 +195,6 @@ function Data_Editor() {
         }
     };
 
-    const flagColumn = table?.softDelete?.column;
-
     return (
         <div className="sudo-embed is-narrow">
             <header className="sudo-header">
@@ -218,7 +216,7 @@ function Data_Editor() {
                 <div className="sudo-message" role="alert"><p>{loadError}</p></div>
             ) : (
                 <form className="dm-form" onSubmit={handleSubmit} noValidate>
-                    {table.columns.map((col) => (
+                    {table.columns.filter((col) => !col.flag).map((col) => (
                         <Universal_Field
                             key={col.name}
                             column={col}
@@ -226,15 +224,9 @@ function Data_Editor() {
                             value={values[col.name]}
                             error={errors[col.name]}
                             onChange={(value) => setField(col.name, value)}
-                            readOnlyValue={col.flag
-                                ? (editing ? `${storedRow[col.name]}  (${Number(storedRow[col.name]) === table.softDelete.deleted ? "deleted" : "in use"})` : `${table.softDelete.alive}  (in use)`)
-                                : editing ? storedRow[col.name] : null}
+                            readOnlyValue={editing ? storedRow[col.name] : null}
                         />
                     ))}
-
-                    {flagColumn && (
-                        <p className="dm-hint">{`"${flagColumn}" tells the app whether a row is deleted. It is set by the system, never by hand.`}</p>
-                    )}
 
                     {formError && <p className="dm-error dm-form-error" role="alert">{formError}</p>}
 

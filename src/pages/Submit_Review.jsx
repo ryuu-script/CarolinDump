@@ -9,6 +9,7 @@ Dependencies:
 // imports
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { getAdmin, getAdminToken, signOutAdmin } from "../authentication/admin_auth.js";
 import {
     ALLOWED_DOMAIN,
     hasValidSession,
@@ -343,7 +344,9 @@ function SubmitReviewView({ initialPrefill }) {
     const location = useLocation();
 
     const user = useUser();
-    const sessionValid = hasValidSession(user);
+    const adminEmail = getAdmin(); // a signed-in admin can submit without a Google account
+    const sessionValid = Boolean(adminEmail) || hasValidSession(user);
+    const homePath = adminEmail ? "/admin" : "/student";
 
     const buildingLabelId = useId();
     const unitLabelId = useId();
@@ -451,7 +454,7 @@ function SubmitReviewView({ initialPrefill }) {
         } else if (buildingId) {
             navigate(`/building/${buildingId}`);
         } else {
-            navigate("/student");
+            navigate(homePath);
         }
     };
 
@@ -555,7 +558,7 @@ function SubmitReviewView({ initialPrefill }) {
         setError("");
         setAuthError("");
 
-        if (!user || !sessionValid) {
+        if (!sessionValid) {
             setNeedsReauth(true);
             setError(`Please sign in with your @${ALLOWED_DOMAIN} Google account before submitting.`);
             return;
@@ -594,10 +597,17 @@ function SubmitReviewView({ initialPrefill }) {
             unit: selectedUnit.unit,
             rating,
             comment: trimmedComment,
-            idToken: user.idToken,
+            idToken: adminEmail ? getAdminToken() : user.idToken,
         });
 
         if (!result.ok) {
+            if (result.status === 401 && adminEmail) {
+                // The admin session ended (for example the server restarted): clear it so the page asks for a sign-in again
+                signOutAdmin();
+                setError("Your admin session has expired. Please sign in again.");
+                setSubmitting(false);
+                return;
+            }
             if (result.status === 401) {
                 setNeedsReauth(true);
             }
@@ -678,12 +688,12 @@ function SubmitReviewView({ initialPrefill }) {
                     <span>Back</span>
                 </button>
 
-                <div className={`submit-user-chip${user ? "" : " is-guest"}`}>
-                    <UserAvatar key={user?.picture ?? "guest"} src={user?.picture} />
-                    <span className="submit-user-email" title={user ? user.email : "Guest"}>
-                        {user ? user.email : "Not signed in"}
+                <div className={`submit-user-chip${user || adminEmail ? "" : " is-guest"}`}>
+                    <UserAvatar key={adminEmail ? "admin" : user?.picture ?? "guest"} src={adminEmail ? undefined : user?.picture} />
+                    <span className="submit-user-email" title={adminEmail ? `${adminEmail} (admin)` : user ? user.email : "Guest"}>
+                        {adminEmail ? `${adminEmail} (admin)` : user ? user.email : "Not signed in"}
                     </span>
-                    {user && (
+                    {!adminEmail && user && (
                         <button
                             type="button"
                             className="submit-signout-link"
@@ -706,7 +716,7 @@ function SubmitReviewView({ initialPrefill }) {
                     </p>
                 </header>
 
-                {!user || !sessionValid ? (
+                {!sessionValid ? (
                     <div className="submit-gate">
                         <h2 className="submit-gate-title">
                             {user ? "Verify your USC Google session" : "Sign in with your USC Google account"}
@@ -777,11 +787,15 @@ function SubmitReviewView({ initialPrefill }) {
                                 </div>
                             </div>
                             <p className="submit-summary-comment">{submittedReview.comment}</p>
-                            <p className="submit-summary-sub">Your review will appear on the User Reviews page once an admin approves it.</p>
+                            <p className="submit-summary-sub">
+                                {submittedReview.status === "accepted"
+                                    ? "Your review is published on the User Reviews page."
+                                    : "Your review will appear on the User Reviews page once an admin approves it."}
+                            </p>
                         </div>
 
                         <div className="submit-actions">
-                            <Link className="submit-btn" to="/student">
+                            <Link className="submit-btn" to={homePath}>
                                 Campus Map
                             </Link>
                             {submittedReview.buildingId && (

@@ -1,5 +1,5 @@
 /*
-Purpose: Admin-only Sudo Mode workspace: browser-style tabs (Inspector, Data Manager) attached to a content panel that shows the chosen tool in place.
+Purpose: Admin-only Sudo Mode workspace: browser-style tabs (Inspector, Data Manager) attached to a content panel that shows the chosen tool in place; the picked table follows the admin from tab to tab.
 Dependencies:
          JSX: components/Sudo_Back.jsx
          CSS: stylesheets/sudo_mode.css
@@ -7,7 +7,7 @@ Dependencies:
 */
 
 // imports
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import Sudo_Back from "../components/Sudo_Back.jsx";
 import "../stylesheets/sudo_mode.css";
@@ -30,6 +30,20 @@ const toolOf = (pathname) =>
     TOOLS.find((tool) => pathname === tool.to || pathname.startsWith(`${tool.to}/`)) ?? TOOLS[0];
 
 /*
+Purpose: Reads the table name out of a Sudo Mode address such as "/sudo/data/bathrooms" or "/sudo/inspector/reviews/..." .
+Parameters:
+       pathname: the current path
+Return value:
+       type: string | null
+       description: the table name, or null on a table list
+*/
+const tableOf = (pathname) => {
+    const match = /^\/sudo\/(?:inspector|data)\/([^/]+)/.exec(pathname);
+    if (!match) return null;
+    try { return decodeURIComponent(match[1]); } catch { return null; }
+};
+
+/*
 Purpose: Renders the Sudo Mode title, the tabs and the panel (the nested route) under them.
 Parameters: NULL
 Return value:
@@ -40,12 +54,11 @@ function Sudo_Mode() {
     const location = useLocation();
     const active = toolOf(location.pathname);
 
-    // Remember where each tab was left, so switching back returns to the same table
-    const [lastPath, setLastPath] = useState({});
-    useEffect(() => {
-        const here = location.pathname + location.search;
-        setLastPath((prev) => (prev[active.key] === here ? prev : { ...prev, [active.key]: here }));
-    }, [active.key, location.pathname, location.search]);
+    // The table the admin picked on either tab: the other tab opens the same table.
+    // It is kept until the admin leaves Sudo Mode (this page closes), then everything starts fresh.
+    const currentTable = tableOf(location.pathname);
+    const [pickedTable, setPickedTable] = useState(currentTable);
+    if (currentTable && currentTable !== pickedTable) setPickedTable(currentTable);
 
     return (
         <main className="sudo-page is-wide" style={{ "--hue": `var(--${active.hue})` }}>
@@ -66,7 +79,7 @@ function Sudo_Mode() {
                                 replace
                                 className={`sudo-tab${isActive ? " is-active" : ""}`}
                                 style={{ "--hue": `var(--${tool.hue})` }}
-                                to={isActive ? tool.to : lastPath[tool.key] ?? tool.to}
+                                to={!isActive && pickedTable ? `${tool.to}/${encodeURIComponent(pickedTable)}` : tool.to}
                                 aria-current={isActive ? "page" : undefined}
                             >
                                 {tool.label}

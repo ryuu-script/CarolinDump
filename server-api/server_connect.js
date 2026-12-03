@@ -13,7 +13,7 @@ import cors from "cors";
 import mysql from "mysql2/promise";
 import nodemailer from "nodemailer";
 import { verifyPassword, DUMMY_HASH } from "./password_manager.js";
-import { registerAdminDataRoutes } from "./admin_data_routes.js";
+import { esc, loadTable, registerAdminDataRoutes } from "./admin_data_routes.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 
@@ -258,7 +258,7 @@ app.get("/api/reviews", async (req, res) => {
 });
 
 /*
-Purpose: Handles POST /api/reviews by verifying USC Google sign-in, checking building-unit relationships, and saving the review as pending until an admin accepts it (or bringing back the student's hidden review for that unit as pending).
+Purpose: Handles POST /api/reviews by verifying USC Google sign-in (or a signed-in admin session, which needs no Google account), checking building-unit relationships, and saving the review as pending until an admin accepts it (or bringing back the student's hidden review for that unit as pending). A review written by an admin is published straight away, since admins are the ones who approve reviews.
 Parameters:
        req: Express request with Bearer token and { building, bathroomId, room_code, unit, rating, comment }
        res: Express response used to send the saved review or an error
@@ -271,16 +271,25 @@ app.post("/api/reviews", async (req, res) => {
     const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
     const token = bearerMatch ? bearerMatch[1].trim() : "";
 
+    // A signed-in admin does not need Google: their admin session token identifies them.
+    const adminSession = adminSessions.get(token);
+    const isAdmin = Boolean(adminSession && adminSession.expiresAt > Date.now());
+
     let authResult;
-    try {
-        authResult = await verifyGoogleToken(token);
-    } catch (err) {
-        console.error(err);
-        return res.status(503).json({ error: "Could not verify Google sign-in right now. Please try again." });
+    if (isAdmin) {
+        authResult = { ok: true, email: adminSession.email };
+    } else {
+        try {
+            authResult = await verifyGoogleToken(token);
+        } catch (err) {
+            console.error(err);
+            return res.status(503).json({ error: "Could not verify Google sign-in right now. Please try again." });
+        }
+        if (!authResult.ok) {
+            return res.status(authResult.status).json({ error: authResult.error });
+        }
     }
-    if (!authResult.ok) {
-        return res.status(authResult.status).json({ error: authResult.error });
-    }
+    const reviewStatus = isAdmin ? "accepted" : "pending";
 
     const building = typeof req.body?.building === "string" ? req.body.building.trim().toUpperCase() : "";
     if (!building || !BUILDINGS.has(building)) {
@@ -338,8 +347,8 @@ app.post("/api/reviews", async (req, res) => {
         let reviewId;
         try {
             const [insertResult] = await pool.execute(
-                "INSERT INTO reviews (bathroom_id, user_email, rating, `COMMENT`, status) VALUES (?, ?, ?, ?, 'pending')",
-                [bathroom.id, authResult.email, rating, comment]
+                "INSERT INTO reviews (bathroom_id, user_email, rating, `COMMENT`, status) VALUES (?, ?, ?, ?, ?)",
+                [bathroom.id, authResult.email, rating, comment, reviewStatus]
             );
             reviewId = insertResult.insertId;
         } catch (err) {
@@ -348,8 +357,8 @@ app.post("/api/reviews", async (req, res) => {
             // This student already has a review for this unit. If an admin hid it (rejected it),
             // they may submit again: the hidden row is reused and goes back to pending.
             const [revived] = await pool.execute(
-                "UPDATE reviews SET rating = ?, `COMMENT` = ?, status = 'pending', is_visible = 1, created_at = CURRENT_TIMESTAMP WHERE bathroom_id = ? AND user_email = ? AND is_visible = 0",
-                [rating, comment, bathroom.id, authResult.email]
+                "UPDATE reviews SET rating = ?, `COMMENT` = ?, status = ?, is_visible = 1, created_at = CURRENT_TIMESTAMP WHERE bathroom_id = ? AND user_email = ? AND is_visible = 0",
+                [rating, comment, reviewStatus, bathroom.id, authResult.email]
             );
             if (revived.affectedRows === 0) throw err; // a real duplicate: handled below as 409
 
@@ -371,6 +380,7 @@ app.post("/api/reviews", async (req, res) => {
                 user_email: authResult.email,
                 rating,
                 comment,
+                status: reviewStatus,
             },
         });
     } catch (err) {
@@ -714,7 +724,10 @@ app.get("/api/admin/tables", requireAdmin, async (req, res) => {
 
         const tables = await Promise.all(names.map(async (name) => {
             // Table names come from the database itself, but are still escaped as identifiers.
-            const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM \`${name.replaceAll("`", "``")}\``);
+            // Rows marked as deleted are not counted (the Data Manager and Inspector never list them).
+            const table = await loadTable(pool, name);
+            const live = table?.softDelete ? ` WHERE ${esc(table.softDelete.column)} = ?` : "";
+            const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM ${esc(name)}${live}`, table?.softDelete ? [table.softDelete.alive] : []);
             return { name, row_count: Number(n) };
         }));
 
