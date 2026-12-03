@@ -1,0 +1,342 @@
+/*
+Dependencies: global.css
+        Components: NULL
+        Pages: Sudo_Mode.jsx
+*/
+
+/*
+Section: Sudo_Mode Layout
+*/
+.sudo-page {
+    flex: 1;
+    width: min(100%, calc(var(--u) * 58));
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--u);
+    padding: calc(var(--u) * 1.5) calc(var(--u) * 1.25);
+    padding-top: max(calc(var(--u) * 1.5), env(safe-area-inset-top));
+    padding-bottom: max(calc(var(--u) * 2), env(safe-area-inset-bottom));
+    text-align: left;
+}
+
+.sudo-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--u) * 0.75);
+}
+
+.sudo-heading {
+    min-width: 0;
+}
+
+.sudo-title {
+    margin: 0;
+    font-size: calc(var(--u) * 2.2);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--red);
+    overflow-wrap: anywhere;
+}
+
+.sudo-subtitle {
+    margin-top: calc(var(--u) * 0.25);
+    font-size: calc(var(--u) * 0.95);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+/*
+Section: Toolbar & Back Button
+*/
+.sudo-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--u) * 0.65);
+    padding-bottom: calc(var(--u) * 0.75);
+    border-bottom: 1px solid var(--border);
+}
+
+.sudo-back-btn {
+    --hue: var(--lavender);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 0.45);
+    min-height: calc(var(--u) * 2.5);
+    padding: 0 calc(var(--u) * 0.95);
+    font-family: var(--sans);
+    font-size: calc(var(--u) * 0.98);
+    font-weight: 500;
+    color: var(--hue);
+    background: var(--btn-bg);
+    border: 1px solid color-mix(in srgb, var(--hue) 40%, var(--border));
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.sudo-back-icon {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+}
+
+@media (hover: hover) {
+    .sudo-back-btn:hover {
+        background: var(--hue);
+        border-color: var(--hue);
+        color: var(--on-accent);
+        box-shadow: var(--shadow);
+    }
+}
+
+.sudo-back-btn:active {
+    transform: scale(0.97);
+}
+
+.sudo-back-btn:focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: 2px;
+}
+
+/*
+Section: Sections
+*/
+.sudo-section {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.75);
+}
+
+.sudo-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--u) * 0.75);
+}
+
+.sudo-section-title {
+    margin: 0;
+    font-size: calc(var(--u) * 1.3);
+    line-height: 1.2;
+    color: var(--text-h);
+}
+
+.sudo-count {
+    font-size: calc(var(--u) * 0.95);
+    color: var(--muted);
+}
+
+/*
+Section: Admin Tool Cards
+*/
+.sudo-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * 13), 1fr));
+    gap: calc(var(--u) * 0.75);
+}
+
+.sudo-action {
+    --hue: var(--accent); /* each card sets its own colour (see Sudo_Mode.jsx) */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--u) * 0.35);
+    padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2);
+    font-family: var(--sans);
+    text-align: left;
+    text-decoration: none;
+    color: var(--text);
+    background: var(--mantle);
+    border: 1px solid color-mix(in srgb, var(--hue) 35%, var(--border));
+    border-radius: calc(var(--u) * 1.1);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.sudo-action-label {
+    font-size: calc(var(--u) * 1.15);
+    font-weight: 600;
+    color: var(--hue);
+}
+
+.sudo-action-text {
+    font-size: calc(var(--u) * 0.92);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.sudo-action-soon {
+    margin-top: auto;
+    padding: 0 calc(var(--u) * 0.6);
+    font-size: calc(var(--u) * 0.8);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--surface-0);
+    border-radius: 999px;
+}
+
+@media (hover: hover) {
+    .sudo-action:not(:disabled):hover {
+        background: color-mix(in srgb, var(--hue) 10%, var(--mantle));
+        border-color: var(--hue);
+        transform: translateY(-1px);
+    }
+}
+
+.sudo-action:not(:disabled):active {
+    background: color-mix(in srgb, var(--hue) 20%, var(--mantle));
+}
+
+.sudo-action:focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: 2px;
+}
+
+.sudo-action:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+/*
+Section: Database Table List
+*/
+.sudo-table-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sudo-table-list li {
+    animation: sudo-rise 0.35s ease both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.sudo-table-item {
+    --hue: var(--blue);
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.9);
+    min-height: calc(var(--u) * 3.4);
+    padding: 0 calc(var(--u) * 1.2);
+    text-decoration: none;
+    color: var(--text);
+    background: var(--mantle);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--u) * 0.9);
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.sudo-table-name {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(var(--u) * 1.05);
+    font-weight: 600;
+    color: var(--hue);
+    overflow-wrap: anywhere;
+}
+
+.sudo-table-rows {
+    flex: none;
+    font-size: calc(var(--u) * 0.92);
+    color: var(--muted);
+}
+
+.sudo-table-arrow {
+    flex: none;
+    font-size: calc(var(--u) * 1.4);
+    line-height: 1;
+    color: var(--muted);
+    transition: transform 0.2s, color 0.2s;
+}
+
+@media (hover: hover) {
+    .sudo-table-item:hover {
+        background: color-mix(in srgb, var(--hue) 10%, var(--mantle));
+        border-color: var(--hue);
+    }
+
+    .sudo-table-item:hover .sudo-table-arrow {
+        color: var(--hue);
+        transform: translateX(3px);
+    }
+}
+
+.sudo-table-item:active {
+    background: color-mix(in srgb, var(--hue) 20%, var(--mantle));
+}
+
+.sudo-table-item:focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: 2px;
+}
+
+@keyframes sudo-rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/*
+Section: Status Messages
+*/
+.sudo-message {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--u) * 0.75);
+    padding: calc(var(--u) * 2) var(--u);
+    color: var(--muted);
+    background: var(--mantle);
+    border: 1px dashed var(--border);
+    border-radius: calc(var(--u) * 1.1);
+}
+
+.sudo-retry {
+    --hue: var(--yellow);
+    min-height: calc(var(--u) * 2.5);
+    padding: 0 calc(var(--u) * 1.05);
+    font-family: var(--sans);
+    font-size: calc(var(--u) * 0.95);
+    font-weight: 600;
+    color: var(--hue);
+    background: var(--btn-bg);
+    border: 1px solid color-mix(in srgb, var(--hue) 42%, var(--border));
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+@media (hover: hover) {
+    .sudo-retry:hover {
+        background: var(--hue);
+        border-color: var(--hue);
+        color: var(--on-accent);
+    }
+}
+
+.sudo-retry:focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sudo-back-btn, .sudo-action, .sudo-table-item,
+    .sudo-table-arrow, .sudo-retry { transition: none; }
+    .sudo-table-list li { animation: none; }
+}

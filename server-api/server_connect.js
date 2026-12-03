@@ -1,5 +1,5 @@
 /*
-Purpose: Runs the Express API: serves bathroom data and reviews, accepts verified student reviews, and verifies admin logins.
+Purpose: Runs the Express API: serves bathroom data and published reviews, accepts verified student reviews (held until an admin approves them), verifies admin logins, and gives admins the Sudo Mode tools: the table list and review inspection (accept, or reject with an email to the reviewer through Gmail; rejected reviews are hidden, not deleted).
 Dependencies:
          JSX: NULL
          JS: password_manager.js
@@ -7,10 +7,11 @@ Dependencies:
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { createPublicKey, verify as cryptoVerify } from "node:crypto";
+import { createPublicKey, randomBytes, verify as cryptoVerify } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import mysql from "mysql2/promise";
+import nodemailer from "nodemailer";
 import { verifyPassword, DUMMY_HASH } from "./password_manager.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
@@ -184,14 +185,14 @@ app.get("/api/bathrooms/:table", async (req, res) => {
                     (
                         SELECT ROUND(AVG(r.rating), 1)
                         FROM reviews r
-                        WHERE r.bathroom_id = b.id
+                        WHERE r.bathroom_id = b.id AND r.status = 'accepted' AND r.is_visible = 1
                     ),
                     b.rating
                 ) AS rating,
                 (
                     SELECT COUNT(*)
                     FROM reviews r
-                    WHERE r.bathroom_id = b.id
+                    WHERE r.bathroom_id = b.id AND r.status = 'accepted' AND r.is_visible = 1
                 ) AS review_count,
                 b.img1,
                 b.img2,
@@ -211,7 +212,7 @@ app.get("/api/bathrooms/:table", async (req, res) => {
 
 
 /*
-Purpose: Handles GET /api/reviews by returning submitted reviews joined with their bathroom, optionally for one building.
+Purpose: Handles GET /api/reviews by returning published (accepted and visible) reviews joined with their bathroom, optionally for one building.
 Parameters:
        req: Express request; optional query ?building=CODE and ?limit=N (default 500, max 2000)
        res: Express response used to send the JSON rows or an error
@@ -242,7 +243,7 @@ app.get("/api/reviews", async (req, res) => {
                 b.unit
             FROM reviews r
             JOIN bathrooms b ON b.id = r.bathroom_id
-            ${building ? "WHERE b.building = ?" : ""}
+            WHERE r.status = 'accepted' AND r.is_visible = 1${building ? " AND b.building = ?" : ""}
             ORDER BY r.created_at DESC, r.id DESC
             LIMIT ${limit}`,
             building ? [building] : []
@@ -256,7 +257,7 @@ app.get("/api/reviews", async (req, res) => {
 });
 
 /*
-Purpose: Handles POST /api/reviews by verifying USC Google sign-in, checking building-unit relationships, and saving the review.
+Purpose: Handles POST /api/reviews by verifying USC Google sign-in, checking building-unit relationships, and saving the review as pending until an admin accepts it (or bringing back the student's hidden review for that unit as pending).
 Parameters:
        req: Express request with Bearer token and { building, bathroomId, room_code, unit, rating, comment }
        res: Express response used to send the saved review or an error
@@ -333,15 +334,35 @@ app.post("/api/reviews", async (req, res) => {
             });
         }
 
-        const [insertResult] = await pool.execute(
-            "INSERT INTO reviews (bathroom_id, user_email, rating, `COMMENT`) VALUES (?, ?, ?, ?)",
-            [bathroom.id, authResult.email, rating, comment]
-        );
+        let reviewId;
+        try {
+            const [insertResult] = await pool.execute(
+                "INSERT INTO reviews (bathroom_id, user_email, rating, `COMMENT`, status) VALUES (?, ?, ?, ?, 'pending')",
+                [bathroom.id, authResult.email, rating, comment]
+            );
+            reviewId = insertResult.insertId;
+        } catch (err) {
+            if (err?.code !== "ER_DUP_ENTRY") throw err;
+
+            // This student already has a review for this unit. If an admin hid it (rejected it),
+            // they may submit again: the hidden row is reused and goes back to pending.
+            const [revived] = await pool.execute(
+                "UPDATE reviews SET rating = ?, `COMMENT` = ?, status = 'pending', is_visible = 1, created_at = CURRENT_TIMESTAMP WHERE bathroom_id = ? AND user_email = ? AND is_visible = 0",
+                [rating, comment, bathroom.id, authResult.email]
+            );
+            if (revived.affectedRows === 0) throw err; // a real duplicate: handled below as 409
+
+            const [[row]] = await pool.execute(
+                "SELECT id FROM reviews WHERE bathroom_id = ? AND user_email = ? LIMIT 1",
+                [bathroom.id, authResult.email]
+            );
+            reviewId = row.id;
+        }
 
         return res.status(201).json({
             ok: true,
             review: {
-                id: insertResult.insertId,
+                id: reviewId,
                 bathroom_id: bathroom.id,
                 building: bathroom.building,
                 room_code: bathroom.room_code,
@@ -399,7 +420,7 @@ Parameters:
        res: Express response used to send the result
 Return value:
        type: Promise<void>
-       description: sends { ok: true, email } on success, or 400, 401, 429 or 500 with an error message
+       description: sends { ok: true, email, token } on success, or 400, 401, 429 or 500 with an error message
 */
 app.post("/api/admin/login", async (req, res) => {
     const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
@@ -420,10 +441,286 @@ app.post("/api/admin/login", async (req, res) => {
             return res.status(401).json({ error: "Incorrect email or password." });
         }
         fails.delete(key);
-        res.json({ ok: true, email: admin.email });
+        res.json({ ok: true, email: admin.email, token: createAdminSession(admin.email) });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Database error" });
+    }
+});
+
+const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
+const adminSessions = new Map();
+
+/*
+Purpose: Starts a server-side admin session after a successful login, so admin-only routes can tell real admins from everyone else.
+Parameters:
+       email: the signed-in admin's email address
+Return value:
+       type: string
+       description: a random session token the browser sends back as a Bearer token; it expires after 8 hours or when the server restarts
+*/
+function createAdminSession(email) {
+    const now = Date.now();
+    for (const [token, session] of adminSessions) {
+        if (session.expiresAt <= now) adminSessions.delete(token);
+    }
+    const token = randomBytes(32).toString("hex");
+    adminSessions.set(token, { email, expiresAt: now + ADMIN_SESSION_MS });
+    return token;
+}
+
+/*
+Purpose: Express middleware that lets a request through only when it carries a valid admin session token.
+Parameters:
+       req: Express request; the token comes from the Authorization: Bearer header
+       res: Express response used to send the 401 error
+       next: Express callback that passes the request on to the route
+Return value:
+       type: void
+       description: calls next() for admins; otherwise sends 401 with an error message
+*/
+function requireAdmin(req, res, next) {
+    const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization : "";
+    const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    const token = bearerMatch ? bearerMatch[1].trim() : "";
+    const session = adminSessions.get(token);
+
+    if (!session || session.expiresAt <= Date.now()) {
+        adminSessions.delete(token);
+        return res.status(401).json({ error: "Admin sign-in required." });
+    }
+    req.admin = { email: session.email };
+    next();
+}
+
+const MAX_REASONS = 10;
+const MAX_REASON_LENGTH = 100;
+const MAX_NOTE_LENGTH = 500;
+let mailTransport = null;
+
+/*
+Purpose: Opens (once) the Gmail connection used to email reviewers, using GMAIL_USER and GMAIL_APP_PASSWORD from .env.
+Parameters: NULL
+Return value:
+       type: { transport: Object, user: string }
+       description: the nodemailer transport and the Gmail address it sends from; throws an error with code MAIL_NOT_CONFIGURED when the .env values are blank
+*/
+function getMailTransport() {
+    const user = process.env.GMAIL_USER?.trim();
+    const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+    if (!user || !pass) {
+        const err = new Error("Email is not configured on the server.");
+        err.code = "MAIL_NOT_CONFIGURED";
+        throw err;
+    }
+    mailTransport ??= nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+    return { transport: mailTransport, user };
+}
+
+/*
+Purpose: Emails a reviewer through Gmail that their review was not published, and why.
+Parameters:
+       review: the review row { user_email, rating, comment, building, room_code, unit }
+       reasons: list of reason strings picked by the admin
+       note: optional extra message from the admin (may be an empty string)
+Return value:
+       type: Promise<void>
+       description: resolves when Gmail accepted the email; rejects when the email could not be sent
+*/
+async function sendRejectionEmail(review, reasons, note) {
+    const { transport, user } = getMailTransport();
+
+    const lines = [
+        "Hi,",
+        "",
+        "Thank you for taking the time to review a comfort room on CarolinDump.",
+        `Unfortunately, an admin could not publish your review of ${review.room_code} — ${review.unit} (${review.building}).`,
+        "",
+        "Your review:",
+        `Rating: ${review.rating}/5`,
+        review.comment ? `"${review.comment}"` : "(no written comment)",
+        "",
+    ];
+    if (reasons.length > 0) {
+        lines.push("Reason:", ...reasons.map((reason) => `- ${reason}`), "");
+    }
+    if (note) {
+        lines.push("Note from the admin:", note, "");
+    }
+    lines.push(
+        "You are welcome to submit a new review that addresses the points above.",
+        "",
+        "CarolinDump"
+    );
+
+    await transport.sendMail({
+        from: `CarolinDump <${user}>`,
+        to: review.user_email,
+        subject: "Your CarolinDump review was not published",
+        text: lines.join("\n"),
+    });
+}
+
+/*
+Purpose: Handles GET /api/admin/reviews (admins only) by returning every visible review, pending and published, joined with its bathroom. Hidden (rejected) reviews are left out.
+Parameters:
+       req: Express request; optional query ?limit=N (default 500, max 2000)
+       res: Express response used to send the JSON rows or an error
+Return value:
+       type: Promise<void>
+       description: sends a JSON array with 200, 401 for a missing or expired admin session, or 500 on a database error
+*/
+app.get("/api/admin/reviews", requireAdmin, async (req, res) => {
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? ""), 10);
+    const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 2000) : 500;
+
+    try {
+        const [rows] = await pool.execute(
+            `SELECT
+                r.id,
+                r.bathroom_id,
+                r.user_email,
+                r.rating,
+                r.\`COMMENT\` AS comment,
+                r.status,
+                r.created_at,
+                b.building,
+                b.room_code,
+                b.unit
+            FROM reviews r
+            JOIN bathrooms b ON b.id = r.bathroom_id
+            WHERE r.is_visible = 1
+            ORDER BY r.created_at DESC, r.id DESC
+            LIMIT ${limit}`
+        );
+
+        return res.json(rows);
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Database error" });
+    }
+});
+
+/*
+Purpose: Handles POST /api/admin/reviews/:id/accept (admins only) by publishing a pending review on the User Reviews page.
+Parameters:
+       req: Express request; req.params.id is the review id
+       res: Express response used to send the result
+Return value:
+       type: Promise<void>
+       description: sends { ok: true } with 200, or 400, 401, 404 or 500 with an error message
+*/
+app.post("/api/admin/reviews/:id/accept", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: "Invalid review id." });
+    }
+
+    try {
+        const [rows] = await pool.execute("SELECT id, status FROM reviews WHERE id = ? AND is_visible = 1 LIMIT 1", [id]);
+        if (!rows[0]) {
+            return res.status(404).json({ error: "That review no longer exists." });
+        }
+        if (rows[0].status !== "accepted") {
+            await pool.execute("UPDATE reviews SET status = 'accepted' WHERE id = ?", [id]);
+        }
+        return res.json({ ok: true });
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Database error" });
+    }
+});
+
+/*
+Purpose: Handles POST /api/admin/reviews/:id/reject (admins only) by emailing the reviewer the reasons, then hiding the review (is_visible = 0) so it is never shown. The row stays in the database, and the review is only hidden once the email was sent.
+Parameters:
+       req: Express request; req.params.id is the review id and req.body holds { reasons: string[], note?: string }
+       res: Express response used to send the result
+Return value:
+       type: Promise<void>
+       description: sends { ok: true } with 200, or 400, 401, 404, 500, 502, 503 with an error message
+*/
+app.post("/api/admin/reviews/:id/reject", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: "Invalid review id." });
+    }
+
+    const rawReasons = Array.isArray(req.body?.reasons) ? req.body.reasons : [];
+    const reasons = rawReasons
+        .filter((reason) => typeof reason === "string")
+        .map((reason) => reason.trim())
+        .filter(Boolean);
+    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+
+    if (reasons.length === 0 && !note) {
+        return res.status(400).json({ error: "Choose at least one reason or write a note." });
+    }
+    if (reasons.length > MAX_REASONS || reasons.some((reason) => reason.length > MAX_REASON_LENGTH)) {
+        return res.status(400).json({ error: "Too many reasons, or a reason is too long." });
+    }
+    if (note.length > MAX_NOTE_LENGTH) {
+        return res.status(400).json({ error: `The note must be ${MAX_NOTE_LENGTH} characters or fewer.` });
+    }
+
+    try {
+        const [rows] = await pool.execute(
+            `SELECT r.id, r.user_email, r.rating, r.\`COMMENT\` AS comment, b.building, b.room_code, b.unit
+            FROM reviews r
+            JOIN bathrooms b ON b.id = r.bathroom_id
+            WHERE r.id = ? AND r.is_visible = 1
+            LIMIT 1`,
+            [id]
+        );
+        const review = rows[0];
+        if (!review) {
+            return res.status(404).json({ error: "That review no longer exists." });
+        }
+
+        try {
+            await sendRejectionEmail(review, reasons, note);
+        } catch (err) {
+            if (err?.code === "MAIL_NOT_CONFIGURED") {
+                return res.status(503).json({
+                    error: "Email is not set up on the server (GMAIL_USER / GMAIL_APP_PASSWORD in .env). The review was not rejected.",
+                });
+            }
+            console.error(err);
+            return res.status(502).json({ error: "Could not send the email to the reviewer. The review was not rejected." });
+        }
+
+        await pool.execute("UPDATE reviews SET is_visible = 0 WHERE id = ?", [id]);
+        return res.json({ ok: true });
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Database error" });
+    }
+});
+
+/*
+Purpose: Handles GET /api/admin/tables (admins only) by listing every table in the database with its row count, for the Sudo Mode page.
+Parameters:
+       req: Express request
+       res: Express response used to send the JSON rows or an error
+Return value:
+       type: Promise<void>
+       description: sends a JSON array of { name, row_count } sorted by name with 200, 401 for a missing or expired admin session, or 500 on a database error
+*/
+app.get("/api/admin/tables", requireAdmin, async (req, res) => {
+    try {
+        const [tableRows] = await pool.query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
+        const names = tableRows.map((row) => String(Object.values(row)[0])).sort((a, b) => a.localeCompare(b));
+
+        const tables = await Promise.all(names.map(async (name) => {
+            // Table names come from the database itself, but are still escaped as identifiers.
+            const [[{ n }]] = await pool.query(`SELECT COUNT(*) AS n FROM \`${name.replaceAll("`", "``")}\``);
+            return { name, row_count: Number(n) };
+        }));
+
+        return res.json(tables);
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ error: "Database error" });
     }
 });
 

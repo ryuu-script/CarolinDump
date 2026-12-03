@@ -777,6 +777,7 @@ function SubmitReviewView({ initialPrefill }) {
                                 </div>
                             </div>
                             <p className="submit-summary-comment">{submittedReview.comment}</p>
+                            <p className="submit-summary-sub">Your review will appear on the User Reviews page once an admin approves it.</p>
                         </div>
 
                         <div className="submit-actions">

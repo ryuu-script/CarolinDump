@@ -1,0 +1,383 @@
+/*
+Dependencies: global.css, user_reviews.css
+        Components: NULL
+        Pages: Review_Inspection.jsx
+*/
+
+/*
+Section: Review_Inspection Layout
+*/
+/* The page reuses the User_Reviews layout, cards, Sort menu and ruby gems; only the differences are below. */
+.inspect-page .reviews-title {
+    color: var(--peach);
+}
+
+.inspect-toolbar-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--u) * 0.55);
+}
+
+/*
+Section: Filter Menu
+*/
+.inspect-filter-btn {
+    --hue: var(--lavender);
+}
+
+.inspect-filter-menu {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.1);
+    min-width: max(100%, calc(var(--u) * 17));
+    max-height: min(calc(var(--u) * 24), 60vh);
+    overflow-y: auto;
+}
+
+.inspect-filter-clear {
+    align-self: flex-end;
+    padding: calc(var(--u) * 0.3) calc(var(--u) * 0.7);
+    font-family: var(--sans);
+    font-size: calc(var(--u) * 0.85);
+    font-weight: 600;
+    color: var(--lavender);
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.inspect-filter-clear:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+@media (hover: hover) {
+    .inspect-filter-clear:not(:disabled):hover {
+        background: color-mix(in srgb, var(--lavender) 16%, var(--mantle));
+    }
+}
+
+.inspect-filter-clear:focus-visible {
+    outline: 2px solid var(--lavender);
+    outline-offset: 1px;
+}
+
+.inspect-filter-option {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.6);
+    padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
+    font-size: calc(var(--u) * 0.95);
+    color: var(--text-h);
+    border-radius: calc(var(--u) * 0.5);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s;
+}
+
+.inspect-filter-option input,
+.inspect-check input {
+    flex: none;
+    width: calc(var(--u) * 1.1);
+    height: calc(var(--u) * 1.1);
+    margin: 0;
+    accent-color: var(--lavender);
+    cursor: pointer;
+}
+
+.inspect-filter-code {
+    flex: none;
+    min-width: 3.2em;
+    font-weight: 700;
+    color: var(--lavender);
+}
+
+.inspect-filter-name {
+    min-width: 0;
+    font-size: calc(var(--u) * 0.85);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+    .inspect-filter-option:hover {
+        background: color-mix(in srgb, var(--lavender) 14%, var(--mantle));
+    }
+}
+
+.inspect-filter-option:has(input:focus-visible) {
+    outline: 2px solid var(--lavender);
+    outline-offset: -2px;
+}
+
+/*
+Section: Review Status & Actions
+*/
+.inspect-status {
+    margin-left: auto;
+    padding: 2px calc(var(--u) * 0.7);
+    font-size: calc(var(--u) * 0.78);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-radius: 999px;
+}
+
+.inspect-status.is-pending {
+    color: var(--yellow);
+    background: color-mix(in srgb, var(--yellow) 14%, var(--surface-0));
+}
+
+.inspect-status.is-published {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 14%, var(--surface-0));
+}
+
+.inspect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: calc(var(--u) * 0.55);
+    padding-top: calc(var(--u) * 0.5);
+    border-top: 1px solid var(--border);
+}
+
+.inspect-btn {
+    --hue: var(--accent);
+    min-height: calc(var(--u) * 2.4);
+    padding: 0 calc(var(--u) * 1.2);
+    font-family: var(--sans);
+    font-size: calc(var(--u) * 0.95);
+    font-weight: 600;
+    color: var(--hue);
+    background: var(--btn-bg);
+    border: 1px solid color-mix(in srgb, var(--hue) 42%, var(--border));
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.inspect-btn.is-accept { --hue: var(--green); }
+.inspect-btn.is-reject { --hue: var(--red); }
+
+@media (hover: hover) {
+    .inspect-btn:not(:disabled):hover {
+        background: var(--hue);
+        border-color: var(--hue);
+        color: var(--on-accent);
+    }
+}
+
+.inspect-btn:not(:disabled):active {
+    background: var(--hue);
+    color: var(--on-accent);
+}
+
+.inspect-btn:focus-visible {
+    outline: 2px solid var(--hue);
+    outline-offset: 2px;
+}
+
+.inspect-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.inspect-banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--u);
+    padding: calc(var(--u) * 0.7) calc(var(--u) * 1);
+    font-size: calc(var(--u) * 0.95);
+    color: var(--red);
+    background: var(--mantle);
+    border: 1px solid color-mix(in srgb, var(--red) 45%, var(--border));
+    border-radius: calc(var(--u) * 0.8);
+    overflow-wrap: anywhere;
+}
+
+.inspect-banner-close {
+    flex: none;
+    padding: 0 calc(var(--u) * 0.4);
+    font-size: calc(var(--u) * 1.3);
+    line-height: 1;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+/*
+Section: Reject Dialog
+*/
+.inspect-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: calc(var(--u) * 1.25);
+    background: rgba(17, 17, 27, 0.7);
+}
+
+.inspect-modal {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.9);
+    width: min(calc(var(--u) * 28), 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: calc(var(--u) * 1.75);
+    text-align: left;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--u) * 1.2);
+    box-shadow: var(--shadow);
+}
+
+.inspect-modal-title {
+    margin: 0;
+    font-size: calc(var(--u) * 1.6);
+    line-height: 1.2;
+    color: var(--red);
+}
+
+.inspect-modal-text {
+    font-size: calc(var(--u) * 1);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.inspect-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.45);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.inspect-reasons-legend {
+    padding: 0;
+    margin-bottom: calc(var(--u) * 0.35);
+    font-size: calc(var(--u) * 0.85);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.inspect-check {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.6);
+    font-size: calc(var(--u) * 1);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.inspect-note {
+    display: flex;
+    flex-direction: column;
+}
+
+.inspect-note textarea {
+    width: 100%;
+    padding: calc(var(--u) * 0.7) calc(var(--u) * 0.9);
+    font: inherit;
+    font-size: max(16px, calc(var(--u) * 1));
+    color: var(--text);
+    background: var(--btn-bg);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--u) * 0.8);
+    resize: vertical;
+}
+
+.inspect-note textarea:focus-visible {
+    outline: 2px solid var(--lavender);
+    outline-offset: 1px;
+}
+
+.inspect-modal-error {
+    font-size: calc(var(--u) * 0.95);
+    color: var(--red);
+    overflow-wrap: anywhere;
+}
+
+.inspect-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--u) * 0.6);
+}
+
+.inspect-modal-button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 0 calc(var(--u) * 1.4);
+    font-family: var(--sans);
+    font-size: calc(var(--u) * 1.05);
+    font-weight: 500;
+    color: var(--text);
+    background: var(--btn-bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s;
+}
+
+.inspect-modal-button.is-danger {
+    color: var(--on-accent);
+    background: var(--red);
+    border-color: var(--red);
+}
+
+.inspect-modal-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (hover: hover) {
+    .inspect-modal-button:not(.is-danger):not(:disabled):hover { background: var(--surface-1); }
+    .inspect-modal-button.is-danger:not(:disabled):hover { background: color-mix(in srgb, var(--red) 85%, white); }
+}
+
+.inspect-modal-button:focus-visible {
+    outline: 2px solid var(--lavender);
+    outline-offset: 2px;
+}
+
+/*
+Section: Mobile & Accessibility Adjustments
+*/
+@media (max-width: 600px) {
+    .inspect-toolbar-end {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .inspect-actions .inspect-btn {
+        flex: 1 1 0;
+    }
+}
+
+@media (pointer: coarse) {
+    .inspect-btn,
+    .inspect-filter-option,
+    .inspect-filter-clear {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inspect-btn,
+    .inspect-filter-option,
+    .inspect-modal-button {
+        transition: none;
+    }
+}

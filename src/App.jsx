@@ -1,7 +1,7 @@
 /*
 Purpose: Defines every route of the app and which page each URL shows, wrapped in the fade page transition.
 Dependencies:
-         JSX: components/Page_Transition.jsx, components/Require_Admin.jsx, pages/Page_Start.jsx, pages/Page_Loading.jsx, pages/Dashboard.jsx, pages/Building_Current.jsx, pages/Login_Admin.jsx, pages/Login_Google.jsx, pages/Submit_Review.jsx
+         JSX: components/Page_Transition.jsx, components/Require_Admin.jsx, pages/Page_Start.jsx, pages/Page_Loading.jsx, pages/Dashboard.jsx, pages/Building_Current.jsx, pages/Login_Admin.jsx, pages/Login_Google.jsx, pages/Submit_Review.jsx, pages/User_Reviews.jsx, pages/Sudo_Mode.jsx, pages/Review_Inspection.jsx
          CSS: NULL
          JS: NULL
 */
@@ -20,6 +20,8 @@ import RequireAdmin from './components/Require_Admin.jsx'
 import Login_Google from './pages/Login_Google.jsx'
 import Submit_Review from './pages/Submit_Review.jsx'
 import User_Reviews from './pages/User_Reviews.jsx'
+import Sudo_Mode from './pages/Sudo_Mode.jsx'
+import Review_Inspection from './pages/Review_Inspection.jsx'
 
 /*
 Purpose: Temporary page shown for routes that are not built yet.
@@ -52,7 +54,9 @@ function App() {
                 <Route path="/auth/callback" element={<Login_Google />} />
                 <Route path="/reviews" element={<User_Reviews />} />
                 <Route path="/reviews/submit" element={<Submit_Review />} />
-                <Route path="/sudo" element={<RequireAdmin><PlaceholderPage title="Sudo Mode" /></RequireAdmin>} />
+                <Route path="/sudo" element={<RequireAdmin><Sudo_Mode /></RequireAdmin>} />
+                <Route path="/sudo/reviews" element={<RequireAdmin><Review_Inspection /></RequireAdmin>} />
+                <Route path="/sudo/tables/:tableName" element={<RequireAdmin><PlaceholderPage title="Table View" /></RequireAdmin>} />
                 <Route path="/placeholder" element={<PlaceholderPage />} />
             </Routes>
             )}

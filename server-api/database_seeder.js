@@ -1,5 +1,5 @@
 /*
-Purpose: Seeds the database with sample bathrooms, reviews and the admin account.
+Purpose: Seeds the database with sample bathrooms, reviews and the admin account, and adds the review approval status and visibility columns to an existing reviews table.
 Dependencies:
          JSX: NULL
          JS: password_manager.js
@@ -160,6 +160,8 @@ CREATE TABLE IF NOT EXISTS reviews (
     user_email  VARCHAR(255) NOT NULL,
     rating      TINYINT UNSIGNED NOT NULL,
     \`COMMENT\`   TEXT NULL DEFAULT NULL,
+    status      ENUM('pending', 'accepted') NOT NULL DEFAULT 'pending',
+    is_visible  TINYINT(1) NOT NULL DEFAULT 1,
     created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_review_user (bathroom_id, user_email)
 )`;
@@ -172,6 +174,29 @@ CREATE TABLE IF NOT EXISTS admins (
     created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_admin_email (email)
 )`;
+
+/*
+Purpose: Upgrades an older reviews table by adding the approval status column and the is_visible column (1 = shown, 0 = hidden after a rejection). Reviews that already exist were already visible to everyone, so they are marked accepted and visible.
+Parameters:
+       db: open mysql2 connection
+Return value:
+       type: Promise<void>
+       description: resolves after logging which columns were added
+*/
+async function migrateReviewColumns(db) {
+    const [statusCols] = await db.query("SHOW COLUMNS FROM reviews LIKE 'status'");
+    if (statusCols.length === 0) {
+        await db.query("ALTER TABLE reviews ADD COLUMN status ENUM('pending', 'accepted') NOT NULL DEFAULT 'pending' AFTER `COMMENT`");
+        const [res] = await db.query("UPDATE reviews SET status = 'accepted'");
+        console.log(`Seeder: added reviews.status and marked ${res.affectedRows} existing review(s) as accepted.`);
+    }
+
+    const [visibleCols] = await db.query("SHOW COLUMNS FROM reviews LIKE 'is_visible'");
+    if (visibleCols.length === 0) {
+        await db.query("ALTER TABLE reviews ADD COLUMN is_visible TINYINT(1) NOT NULL DEFAULT 1 AFTER status");
+        console.log("Seeder: added reviews.is_visible (existing reviews stay visible).");
+    }
+}
 
 /*
 Purpose: Makes sure the admins table exists and that every account in ADMINS is present, without changing existing admins.
@@ -235,6 +260,7 @@ async function main() {
     try {
         await db.query(CREATE_BATHROOMS);
         await db.query(CREATE_REVIEWS);
+        await migrateReviewColumns(db);
         await seedAdmins(db);
 
         if (force) {
@@ -263,11 +289,11 @@ async function main() {
 
             const reviewRows = reviews
                 .filter((r) => idByKey.has(r.key))
-                .map((r) => [idByKey.get(r.key), r.user_email, r.rating, r.comment]);
+                .map((r) => [idByKey.get(r.key), r.user_email, r.rating, r.comment, "accepted"]);
 
             if (reviewRows.length > 0) {
                 await db.query(
-                    "INSERT IGNORE INTO reviews (bathroom_id, user_email, rating, `COMMENT`) VALUES ?",
+                    "INSERT IGNORE INTO reviews (bathroom_id, user_email, rating, `COMMENT`, status) VALUES ?",
                     [reviewRows]
                 );
             }
