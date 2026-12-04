@@ -148,6 +148,35 @@ function sortReviews(reviews, sortBy) {
 }
 
 /*
+Purpose: Normalizes a bathroom room code or search query by lowercasing it and stripping all whitespace for flexible matching.
+Parameters:
+       value: raw room_code or search input string
+Return value:
+       type: string
+       description: lowercased string with all whitespace removed
+*/
+function normalizeRoomCode(value) {
+    return String(value ?? "").toLowerCase().replace(/\s+/g, "");
+}
+
+/*
+Purpose: Filters reviews to those whose room_code partially matches the search query after normalizing case and whitespace.
+Parameters:
+       reviews: array of review objects
+       query: raw bathroom search string entered by the user
+Return value:
+       type: Object[]
+       description: matching reviews, or all reviews when the normalized query is empty
+*/
+function filterReviewsByRoom(reviews, query) {
+    const normalizedQuery = normalizeRoomCode(query);
+    if (!normalizedQuery) return reviews;
+    return reviews.filter((review) =>
+        normalizeRoomCode(review.room_code).includes(normalizedQuery)
+    );
+}
+
+/*
 Purpose: Draws one Stephen's Ruby gem SVG icon in either earned (filled) or muted state.
 Parameters:
        on: true when the ruby is active/filled
@@ -230,6 +259,8 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
     const [sortBy, setSortBy] = useState("newest");
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
+    const [searchQuery, setSearchQuery] = useState("");
+    const searchInputRef = useRef(null);
 
     /*
     Purpose: Appends a new review ({ reviewer_name, rating, created_at, comment }) to the page state.
@@ -267,11 +298,50 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
         };
     }, [dropdownOpen]);
 
-    // Re-compute the sorted reviews whenever the reviews list or chosen sort option changes
+    // Re-compute the filtered and sorted reviews whenever the reviews list, search query, or chosen sort option changes
     const sortedReviews = useMemo(
-        () => sortReviews(reviews, sortBy),
-        [reviews, sortBy]
+        () => sortReviews(filterReviewsByRoom(reviews, searchQuery), sortBy),
+        [reviews, searchQuery, sortBy]
     );
+
+    /*
+    Purpose: Updates the bathroom search query as the user types.
+    Parameters:
+           e: input change event from the search field
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleSearchChange = (e) => {
+        setSearchQuery(e.target.value);
+    };
+
+    /*
+    Purpose: Clears the bathroom search query and returns keyboard focus to the search input.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleClearSearch = () => {
+        setSearchQuery("");
+        searchInputRef.current?.focus();
+    };
+
+    /*
+    Purpose: Clears the bathroom search query when the user presses Escape inside the search input.
+    Parameters:
+           e: keyboard event from the search input
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleSearchKeyDown = (e) => {
+        if (e.key === "Escape" && searchQuery) {
+            e.preventDefault();
+            setSearchQuery("");
+        }
+    };
 
     const currentSortOption =
         SORT_OPTIONS.find((option) => option.value === sortBy) ?? SORT_OPTIONS[0];
@@ -336,54 +406,99 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
                     </p>
                 </div>
 
-                <div className="reviews-sort-dropdown" ref={dropdownRef}>
-                    <button
-                        type="button"
-                        className="reviews-sort-btn"
-                        aria-haspopup="listbox"
-                        aria-expanded={dropdownOpen}
-                        onClick={() => setDropdownOpen((open) => !open)}
-                    >
-                        <span className="reviews-sort-label">
-                            Sort: {currentSortOption.label}
-                        </span>
-                        <span
-                            className={`reviews-sort-caret${dropdownOpen ? " is-open" : ""}`}
-                            aria-hidden="true"
+                <div className="reviews-toolbar-end">
+                    <div className="reviews-sort-dropdown" ref={dropdownRef}>
+                        <button
+                            type="button"
+                            className="reviews-sort-btn"
+                            aria-haspopup="listbox"
+                            aria-expanded={dropdownOpen}
+                            onClick={() => setDropdownOpen((open) => !open)}
                         >
-                            ▾
-                        </span>
-                    </button>
+                            <span className="reviews-sort-label">
+                                Sort: {currentSortOption.label}
+                            </span>
+                            <span
+                                className={`reviews-sort-caret${dropdownOpen ? " is-open" : ""}`}
+                                aria-hidden="true"
+                            >
+                                ▾
+                            </span>
+                        </button>
 
-                    {dropdownOpen && (
-                        <ul
-                            className="reviews-sort-menu"
-                            role="listbox"
-                            aria-label="Sort reviews"
+                        {dropdownOpen && (
+                            <ul
+                                className="reviews-sort-menu"
+                                role="listbox"
+                                aria-label="Sort reviews"
+                            >
+                                {SORT_OPTIONS.map((option) => {
+                                    const isSelected = option.value === sortBy;
+                                    return (
+                                        <li key={option.value} role="presentation">
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                aria-selected={isSelected}
+                                                className={`reviews-sort-option${
+                                                    isSelected ? " is-selected" : ""
+                                                }`}
+                                                onClick={() => {
+                                                    setSortBy(option.value);
+                                                    setDropdownOpen(false);
+                                                }}
+                                            >
+                                                {option.label}
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </div>
+
+                    {/* Bathroom room_code search bar */}
+                    <div className="reviews-search">
+                        <svg
+                            className="reviews-search-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                            focusable="false"
                         >
-                            {SORT_OPTIONS.map((option) => {
-                                const isSelected = option.value === sortBy;
-                                return (
-                                    <li key={option.value} role="presentation">
-                                        <button
-                                            type="button"
-                                            role="option"
-                                            aria-selected={isSelected}
-                                            className={`reviews-sort-option${
-                                                isSelected ? " is-selected" : ""
-                                            }`}
-                                            onClick={() => {
-                                                setSortBy(option.value);
-                                                setDropdownOpen(false);
-                                            }}
-                                        >
-                                            {option.label}
-                                        </button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="M20 20l-3.5-3.5" />
+                        </svg>
+
+                        <input
+                            ref={searchInputRef}
+                            type="search"
+                            className="reviews-search-input"
+                            value={searchQuery}
+                            onChange={handleSearchChange}
+                            onKeyDown={handleSearchKeyDown}
+                            placeholder="Search e.g. LB412"
+                            aria-label="Search reviews by bathroom number"
+                            autoComplete="off"
+                            spellCheck={false}
+                        />
+
+                        {/* Clear button shown only when the search input has text */}
+                        {searchQuery.length > 0 && (
+                            <button
+                                type="button"
+                                className="reviews-search-clear"
+                                onClick={handleClearSearch}
+                                aria-label="Clear bathroom search"
+                            >
+                                ✕
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -404,7 +519,12 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
                 </div>
             ) : sortedReviews.length === 0 ? (
                 <div className="reviews-message" role="status" aria-live="polite">
-                    <p>No reviews yet</p>
+                    {/* Distinguish empty database from a search with no matching bathrooms */}
+                    <p>
+                        {reviews.length === 0
+                            ? "No reviews yet"
+                            : "No reviews found for that bathroom."}
+                    </p>
                 </div>
             ) : (
                 <section className="reviews-list" aria-label="Submitted comfort room reviews">
