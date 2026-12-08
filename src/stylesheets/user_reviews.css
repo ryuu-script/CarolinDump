@@ -378,17 +378,107 @@ Section: Review Cards List
     width: calc(var(--u) * 1.1);
     height: calc(var(--u) * 1.1);
     flex: none;
+    overflow: visible;
 }
 
-.reviews-ruby .ruby-body { fill: var(--red); }
-.reviews-ruby .ruby-light { fill: #fff; opacity: 0.35; }
-.reviews-ruby .ruby-light-soft { fill: #fff; opacity: 0.18; }
-.reviews-ruby .ruby-shade { fill: #000; opacity: 0.12; }
+.reviews-ruby .ruby-body { fill: var(--ruby); }
+.reviews-ruby .ruby-light { fill: #fff; opacity: 0.34; }
+.reviews-ruby .ruby-light-soft { fill: #fff; opacity: 0.15; }
+.reviews-ruby .ruby-shade { fill: var(--ruby-deep); opacity: 0.44; }
+.reviews-ruby .ruby-sparkle {
+    fill: #fff;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0.3);
+}
+
+/* Progressive ruby shine matching Submit Review (1 = matte, 5 = crisp sparkling ruby) */
+.review-rubies[data-rating="1"] .reviews-ruby.is-on {
+    filter: none;
+}
+.review-rubies[data-rating="1"] .reviews-ruby.is-on .ruby-body {
+    fill: color-mix(in srgb, var(--ruby) 76%, var(--surface-0));
+}
+.review-rubies[data-rating="1"] .reviews-ruby.is-on .ruby-light { opacity: 0.2; }
+.review-rubies[data-rating="1"] .reviews-ruby.is-on .ruby-light-soft { opacity: 0.08; }
+
+.review-rubies[data-rating="2"] .reviews-ruby.is-on {
+    filter: drop-shadow(0 1px 2px rgba(217, 22, 54, 0.35));
+}
+.review-rubies[data-rating="2"] .reviews-ruby.is-on .ruby-body { fill: var(--ruby); }
+.review-rubies[data-rating="2"] .reviews-ruby.is-on .ruby-light { opacity: 0.3; }
+.review-rubies[data-rating="2"] .reviews-ruby.is-on .ruby-light-soft { opacity: 0.14; }
+
+.review-rubies[data-rating="3"] .reviews-ruby.is-on {
+    filter: drop-shadow(0 1px 4px rgba(217, 22, 54, 0.55));
+}
+.review-rubies[data-rating="3"] .reviews-ruby.is-on .ruby-body {
+    fill: color-mix(in srgb, var(--ruby) 68%, var(--ruby-bright));
+}
+.review-rubies[data-rating="3"] .reviews-ruby.is-on .ruby-light { opacity: 0.44; }
+.review-rubies[data-rating="3"] .reviews-ruby.is-on .ruby-light-soft { opacity: 0.22; }
+
+.review-rubies[data-rating="4"] .reviews-ruby.is-on {
+    filter: drop-shadow(0 0 5px rgba(255, 46, 76, 0.65));
+}
+.review-rubies[data-rating="4"] .reviews-ruby.is-on .ruby-body {
+    fill: color-mix(in srgb, var(--ruby) 30%, var(--ruby-bright));
+}
+.review-rubies[data-rating="4"] .reviews-ruby.is-on .ruby-light {
+    animation: reviews-ruby-facet-soft 1.3s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * 100ms);
+}
+.review-rubies[data-rating="4"] .reviews-ruby.is-on .ruby-light-soft { opacity: 0.28; }
+.review-rubies[data-rating="4"] .reviews-ruby.is-on .ruby-sparkle {
+    animation: reviews-ruby-sparkle-soft 1.8s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 170ms);
+}
+
+.review-rubies[data-rating="5"] .reviews-ruby.is-on {
+    filter: drop-shadow(0 0 6px rgba(255, 46, 76, 0.78));
+}
+.review-rubies[data-rating="5"] .reviews-ruby.is-on .ruby-body {
+    fill: color-mix(in srgb, var(--ruby-bright) 88%, #ffffff);
+}
+.review-rubies[data-rating="5"] .reviews-ruby.is-on .ruby-light {
+    animation: reviews-ruby-facet-shimmer 0.9s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * 80ms);
+}
+.review-rubies[data-rating="5"] .reviews-ruby.is-on .ruby-light-soft {
+    animation: reviews-ruby-facet-shimmer 0.9s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i, 0) * 80ms + 200ms);
+}
+.review-rubies[data-rating="5"] .reviews-ruby.is-on .ruby-sparkle {
+    animation: reviews-ruby-sparkle-twinkle 1.15s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 150ms);
+}
+
+@keyframes reviews-ruby-facet-soft {
+    from { opacity: 0.34; }
+    to   { opacity: 0.64; }
+}
+
+@keyframes reviews-ruby-facet-shimmer {
+    from { opacity: 0.42; }
+    to   { opacity: 0.88; }
+}
+
+@keyframes reviews-ruby-sparkle-soft {
+    0%, 100% { opacity: 0; transform: scale(0.25) rotate(0deg); }
+    50%      { opacity: 0.68; transform: scale(0.85) rotate(35deg); }
+}
+
+@keyframes reviews-ruby-sparkle-twinkle {
+    0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+    50%      { opacity: 1; transform: scale(1.15) rotate(45deg); }
+}
 
 .reviews-ruby.is-off .ruby-body { fill: var(--surface-1); }
 .reviews-ruby.is-off .ruby-light,
 .reviews-ruby.is-off .ruby-light-soft,
-.reviews-ruby.is-off .ruby-shade { opacity: 0; }
+.reviews-ruby.is-off .ruby-shade,
+.reviews-ruby.is-off .ruby-sparkle { opacity: 0; animation: none; }
 
 .review-rating-num {
     font-size: calc(var(--u) * 0.85);
@@ -538,8 +628,12 @@ Section: Mobile & Accessibility Adjustments
     .reviews-back-btn,
     .reviews-sort-btn,
     .reviews-sort-caret,
-    .reviews-submit-link {
-        animation: none;
+    .reviews-submit-link,
+    .reviews-ruby,
+    .reviews-ruby .ruby-light,
+    .reviews-ruby .ruby-light-soft,
+    .reviews-ruby .ruby-sparkle {
+        animation: none !important;
         transition: none;
         transform: none !important;
     }

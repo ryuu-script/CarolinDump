@@ -17,6 +17,11 @@ Section: Global
   --blue: #89b4fa;
   --lavender: #b4befe;
 
+  /* Stephen's Rubies gemstone palette */
+  --ruby: #d91636;
+  --ruby-bright: #ff2e4c;
+  --ruby-deep: #6e0017;
+
   /* surfaces */
   --base: #1e1e2e;
   --mantle: #181825;

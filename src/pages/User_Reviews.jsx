@@ -155,10 +155,11 @@ Return value:
        type: JSX.Element
        description: the ruby gem SVG
 */
-function RubyGem({ on }) {
+function RubyGem({ on, index = 0 }) {
     return (
         <svg
-            className={`reviews-ruby${on ? "" : " is-off"}`}
+            className={`reviews-ruby ${on ? "is-on" : "is-off"}`}
+            style={{ "--i": index }}
             viewBox="0 0 24 24"
             aria-hidden="true"
             focusable="false"
@@ -167,6 +168,10 @@ function RubyGem({ on }) {
             <path className="ruby-light" d="M7 3h10l-2.5 6h-5z" />
             <path className="ruby-light-soft" d="M7 3 9.5 9H2z" />
             <path className="ruby-shade" d="M17 3l5 6h-7.5zM9.5 9h5L12 21z" />
+            <path
+                className="ruby-sparkle"
+                d="M17.5 2l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z"
+            />
         </svg>
     );
 }
@@ -437,9 +442,13 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
                                         role="img"
                                         aria-label={`Rated ${review.rating} out of ${MAX_RATING} Rubies`}
                                     >
-                                        <span className="review-rubies" aria-hidden="true">
+                                        <span
+                                            className="review-rubies"
+                                            data-rating={review.rating}
+                                            aria-hidden="true"
+                                        >
                                             {Array.from({ length: MAX_RATING }, (_, i) => (
-                                                <RubyGem key={i} on={i < review.rating} />
+                                                <RubyGem key={i} index={i} on={i < review.rating} />
                                             ))}
                                         </span>
                                         <span className="review-rating-num" aria-hidden="true">
