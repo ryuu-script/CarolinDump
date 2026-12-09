@@ -10,10 +10,21 @@ Dependencies:
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchReviews } from "../../server-api/reviews.js";
-import { getBuilding } from "../data/buildings.js";
+import { BUILDINGS, getBuilding } from "../data/buildings.js";
 import "../stylesheets/user_reviews.css";
 
 const MAX_RATING = 5;
+
+// Ordered list of campus buildings derived from BUILDINGS for the building filter checklist
+const BUILDING_OPTIONS = Object.entries(BUILDINGS).map(([id, building]) => ({
+    id,
+    code: String(building.code).trim().toUpperCase(),
+    name: building.name,
+    label: `${building.code} - ${building.name}`,
+}));
+
+// Default selection includes every building code from BUILDINGS
+const ALL_BUILDING_CODES = BUILDING_OPTIONS.map((building) => building.code);
 
 // Dropdown options for sorting reviews; default is "newest" (Date: Newest first)
 const SORT_OPTIONS = [
@@ -160,6 +171,20 @@ function normalizeRoomCode(value) {
 }
 
 /*
+Purpose: Filters reviews to those belonging to any of the selected campus building codes.
+Parameters:
+       reviews: array of review objects
+       selectedBuildings: Set of uppercase building codes (e.g. "LB", "CHURCH")
+Return value:
+       type: Object[]
+       description: matching reviews, or all reviews when every building is selected
+*/
+function filterReviewsByBuilding(reviews, selectedBuildings) {
+    if (selectedBuildings.size === ALL_BUILDING_CODES.length) return reviews;
+    return reviews.filter((review) => selectedBuildings.has(review.building));
+}
+
+/*
 Purpose: Filters reviews to those whose room_code partially matches the search query after normalizing case and whitespace.
 Parameters:
        reviews: array of review objects
@@ -262,6 +287,13 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
     const [searchQuery, setSearchQuery] = useState("");
     const searchInputRef = useRef(null);
 
+    // Building filter state: appliedBuildings drives the list; pendingBuildings holds edits until Apply
+    const [appliedBuildings, setAppliedBuildings] = useState(() => new Set(ALL_BUILDING_CODES));
+    const [pendingBuildings, setPendingBuildings] = useState(() => new Set(ALL_BUILDING_CODES));
+    const [filterOpen, setFilterOpen] = useState(false);
+    const filterRef = useRef(null);
+    const filterBtnRef = useRef(null);
+
     /*
     Purpose: Appends a new review ({ reviewer_name, rating, created_at, comment }) to the page state.
     Parameters:
@@ -273,6 +305,18 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
     const addReview = useCallback((newReview) => {
         setReviews((prev) => [createReview(newReview, prev.length + 1), ...prev]);
     }, []);
+
+    /*
+    Purpose: Closes the building filter panel and restores pending checkboxes to the last applied selection.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const closeFilterPanel = useCallback(() => {
+        setFilterOpen(false);
+        setPendingBuildings(new Set(appliedBuildings));
+    }, [appliedBuildings]);
 
     // Close the Sort dropdown when clicking outside of it or pressing Escape
     useEffect(() => {
@@ -298,11 +342,148 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
         };
     }, [dropdownOpen]);
 
-    // Re-compute the filtered and sorted reviews whenever the reviews list, search query, or chosen sort option changes
+    // Close the Filter panel and discard pending selections on outside click or Escape
+    useEffect(() => {
+        if (!filterOpen) return;
+
+        const handlePointerDown = (e) => {
+            if (filterRef.current && !filterRef.current.contains(e.target)) {
+                closeFilterPanel();
+            }
+        };
+
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") {
+                const focusInside = filterRef.current?.contains(document.activeElement);
+                closeFilterPanel();
+                if (focusInside) {
+                    filterBtnRef.current?.focus();
+                }
+            }
+        };
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [filterOpen, closeFilterPanel]);
+
+    // Pipeline: building filter, then bathroom search, then Sort
     const sortedReviews = useMemo(
-        () => sortReviews(filterReviewsByRoom(reviews, searchQuery), sortBy),
-        [reviews, searchQuery, sortBy]
+        () =>
+            sortReviews(
+                filterReviewsByRoom(
+                    filterReviewsByBuilding(reviews, appliedBuildings),
+                    searchQuery
+                ),
+                sortBy
+            ),
+        [reviews, appliedBuildings, searchQuery, sortBy]
     );
+
+    const isFilterActive = appliedBuildings.size < ALL_BUILDING_CODES.length;
+    const isPendingEmpty = pendingBuildings.size === 0;
+
+    /*
+    Purpose: Toggles the Sort dropdown and closes the building filter panel if it is open.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleToggleSort = () => {
+        if (!dropdownOpen && filterOpen) {
+            closeFilterPanel();
+        }
+        setDropdownOpen((open) => !open);
+    };
+
+    /*
+    Purpose: Opens the building filter panel synced with the applied selection (closing Sort), or closes it and discards pending edits.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleToggleFilter = () => {
+        if (filterOpen) {
+            closeFilterPanel();
+            return;
+        }
+        setDropdownOpen(false);
+        setPendingBuildings(new Set(appliedBuildings));
+        setFilterOpen(true);
+    };
+
+    /*
+    Purpose: Toggles a single building code inside the pending filter selection without applying it yet.
+    Parameters:
+           code: uppercase building code (e.g. "LB")
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleToggleBuilding = (code) => {
+        setPendingBuildings((prev) => {
+            const next = new Set(prev);
+            if (next.has(code)) {
+                next.delete(code);
+            } else {
+                next.add(code);
+            }
+            return next;
+        });
+    };
+
+    /*
+    Purpose: Checks every building in the pending filter selection.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleSelectAllBuildings = () => {
+        setPendingBuildings(new Set(ALL_BUILDING_CODES));
+    };
+
+    /*
+    Purpose: Unchecks every building in the pending filter selection.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleClearAllBuildings = () => {
+        setPendingBuildings(new Set());
+    };
+
+    /*
+    Purpose: Commits the pending building selection to the applied filter and closes the panel.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleApplyFilter = () => {
+        if (pendingBuildings.size === 0) return;
+        setAppliedBuildings(new Set(pendingBuildings));
+        setFilterOpen(false);
+        filterBtnRef.current?.focus();
+    };
+
+    /*
+    Purpose: Closes the filter panel via the Close button, discarding pending edits and returning focus to the Filter trigger.
+    Parameters: NULL
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleCloseFilter = () => {
+        closeFilterPanel();
+        filterBtnRef.current?.focus();
+    };
 
     /*
     Purpose: Updates the bathroom search query as the user types.
@@ -407,13 +588,131 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
                 </div>
 
                 <div className="reviews-toolbar-end">
+                    {/* Building filter dropdown */}
+                    <div className="reviews-filter-dropdown" ref={filterRef}>
+                        <button
+                            ref={filterBtnRef}
+                            type="button"
+                            className={`reviews-filter-btn${isFilterActive ? " is-active" : ""}`}
+                            aria-haspopup="dialog"
+                            aria-expanded={filterOpen}
+                            aria-controls="reviews-filter-panel"
+                            onClick={handleToggleFilter}
+                        >
+                            <span className="reviews-filter-label">
+                                {isFilterActive
+                                    ? `Filter (${appliedBuildings.size})`
+                                    : "Filter"}
+                            </span>
+                            <span
+                                className={`reviews-filter-caret${filterOpen ? " is-open" : ""}`}
+                                aria-hidden="true"
+                            >
+                                ▾
+                            </span>
+                        </button>
+
+                        {filterOpen && (
+                            <div
+                                id="reviews-filter-panel"
+                                className="reviews-filter-panel"
+                                role="dialog"
+                                aria-label="Filter reviews by building"
+                            >
+                                {/* Bulk checklist selection controls */}
+                                <div className="reviews-filter-header">
+                                    <button
+                                        type="button"
+                                        className="reviews-filter-quick-btn"
+                                        onClick={handleSelectAllBuildings}
+                                    >
+                                        Select all
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="reviews-filter-quick-btn"
+                                        onClick={handleClearAllBuildings}
+                                    >
+                                        Clear all
+                                    </button>
+                                </div>
+
+                                {/* Scrollable list of campus buildings */}
+                                <ul className="reviews-filter-list">
+                                    {BUILDING_OPTIONS.map((building) => {
+                                        const inputId = `reviews-filter-building-${building.id}`;
+                                        const isChecked = pendingBuildings.has(building.code);
+                                        return (
+                                            <li
+                                                key={building.id}
+                                                className="reviews-filter-item"
+                                            >
+                                                <label
+                                                    className="reviews-filter-option"
+                                                    htmlFor={inputId}
+                                                >
+                                                    <input
+                                                        id={inputId}
+                                                        type="checkbox"
+                                                        className="reviews-filter-checkbox"
+                                                        checked={isChecked}
+                                                        onChange={() =>
+                                                            handleToggleBuilding(building.code)
+                                                        }
+                                                    />
+                                                    <span className="reviews-filter-option-text">
+                                                        {building.label}
+                                                    </span>
+                                                </label>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+
+                                {/* Validation hint shown when all buildings are unchecked */}
+                                {isPendingEmpty && (
+                                    <p
+                                        id="reviews-filter-hint"
+                                        className="reviews-filter-hint"
+                                        role="status"
+                                        aria-live="polite"
+                                    >
+                                        Select at least one building
+                                    </p>
+                                )}
+
+                                {/* Panel footer with Close (discard) and Apply (commit) actions */}
+                                <div className="reviews-filter-footer">
+                                    <button
+                                        type="button"
+                                        className="reviews-filter-close"
+                                        onClick={handleCloseFilter}
+                                    >
+                                        Close
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="reviews-filter-apply"
+                                        disabled={isPendingEmpty}
+                                        aria-describedby={
+                                            isPendingEmpty ? "reviews-filter-hint" : undefined
+                                        }
+                                        onClick={handleApplyFilter}
+                                    >
+                                        Apply
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
                     <div className="reviews-sort-dropdown" ref={dropdownRef}>
                         <button
                             type="button"
                             className="reviews-sort-btn"
                             aria-haspopup="listbox"
                             aria-expanded={dropdownOpen}
-                            onClick={() => setDropdownOpen((open) => !open)}
+                            onClick={handleToggleSort}
                         >
                             <span className="reviews-sort-label">
                                 Sort: {currentSortOption.label}
@@ -519,11 +818,13 @@ function User_Reviews({ initialReviews = INITIAL_REVIEWS }) {
                 </div>
             ) : sortedReviews.length === 0 ? (
                 <div className="reviews-message" role="status" aria-live="polite">
-                    {/* Distinguish empty database from a search with no matching bathrooms */}
+                    {/* Distinguish empty database, active building filter, and bathroom search with no matches */}
                     <p>
                         {reviews.length === 0
                             ? "No reviews yet"
-                            : "No reviews found for that bathroom."}
+                            : isFilterActive
+                              ? "No reviews match your filters"
+                              : "No reviews found for that bathroom."}
                     </p>
                 </div>
             ) : (
