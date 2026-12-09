@@ -331,10 +331,10 @@ Section: Bathroom_Card
     flex: none;
 }
 
-.bathroom-ruby .ruby-body { fill: #f38ba8; }
-.bathroom-ruby .ruby-light { fill: #fff; opacity: 0.35; }
-.bathroom-ruby .ruby-light-soft { fill: #fff; opacity: 0.18; }
-.bathroom-ruby .ruby-shade { fill: #000; opacity: 0.12; }
+.bathroom-ruby .ruby-body { fill: var(--ruby); }
+.bathroom-ruby .ruby-light { fill: #fff; opacity: 0.34; }
+.bathroom-ruby .ruby-light-soft { fill: #fff; opacity: 0.15; }
+.bathroom-ruby .ruby-shade { fill: var(--ruby-deep); opacity: 0.44; }
 
 .bathroom-ruby.is-off .ruby-body { fill: var(--surface-1); }
 .bathroom-ruby.is-off .ruby-light,

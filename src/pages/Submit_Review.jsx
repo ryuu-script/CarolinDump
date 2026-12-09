@@ -25,9 +25,134 @@ import "../stylesheets/submit_review.css";
 
 const MAX_RATING = 5;
 
-const BUILDING_OPTIONS = Object.entries(BUILDINGS).map(([id, info]) => ({
+/*
+Purpose: Wraps dropdown icon paths in a shared stroke SVG matching the dashboard sidebar icons.
+Parameters:
+       children: SVG shapes to draw
+Return value:
+       type: JSX.Element
+       description: the stroke icon SVG
+*/
+function DropdownIcon({ children }) {
+    return (
+        <svg
+            className="submit-option-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+        >
+            {children}
+        </svg>
+    );
+}
+
+// Same 6-accent cycle used by Campus_Map so each building keeps a consistent colour across pages.
+const BUILDING_HUES = ["red", "peach", "yellow", "green", "blue", "lavender"];
+
+const BUILDING_ICONS = {
+    lb: (
+        <DropdownIcon>
+            <path d="M3 21h18" />
+            <path d="M5 21V7l7-4 7 4v14" />
+            <path d="M9 10h2M13 10h2M9 14h2M13 14h2M10 21v-3h4v3" />
+        </DropdownIcon>
+    ),
+    af: (
+        <DropdownIcon>
+            <path d="M12 3l6 17" />
+            <path d="M12 3L6 20" />
+            <path d="M7.5 15h9" />
+            <circle cx="12" cy="5.5" r="1.5" />
+        </DropdownIcon>
+    ),
+    mr: (
+        <DropdownIcon>
+            <path d="M3 10l9-6 9 6" />
+            <path d="M4 21h16" />
+            <path d="M6 10v11M10 10v11M14 10v11M18 10v11" />
+        </DropdownIcon>
+    ),
+    church: (
+        <DropdownIcon>
+            <path d="M12 2v5M10 4h4" />
+            <path d="M5 12l7-5 7 5v9H5v-9z" />
+            <path d="M10 21v-5a2 2 0 0 1 4 0v5" />
+        </DropdownIcon>
+    ),
+    jb: (
+        <DropdownIcon>
+            <path d="M2 6a3 3 0 0 1 3-3h5a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3V6z" />
+            <path d="M22 6a3 3 0 0 0-3-3h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3V6z" />
+        </DropdownIcon>
+    ),
+    es: (
+        <DropdownIcon>
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z" />
+            <path d="M2 21c0-3 1.9-5.4 5-6" />
+        </DropdownIcon>
+    ),
+    fo: (
+        <DropdownIcon>
+            <circle cx="12" cy="12" r="2" />
+            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(45 12 12)" />
+            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-45 12 12)" />
+        </DropdownIcon>
+    ),
+    eo: (
+        <DropdownIcon>
+            <path d="M9 3h6" />
+            <path d="M10 3v5.5L5.2 17.8A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-3.2L14 8.5V3" />
+            <path d="M7.5 15h9" />
+        </DropdownIcon>
+    ),
+    sm: (
+        <DropdownIcon>
+            <path d="M2 10l10-5 10 5-10 5-10-5z" />
+            <path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
+            <path d="M22 10v6" />
+        </DropdownIcon>
+    ),
+    pe: (
+        <DropdownIcon>
+            <rect x="4" y="3" width="16" height="18" rx="2" />
+            <path d="M9 8h1M14 8h1M9 12h1M14 12h1M9 21v-4h6v4" />
+        </DropdownIcon>
+    ),
+    rh: (
+        <DropdownIcon>
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M12 8v8M8 12h8" />
+        </DropdownIcon>
+    ),
+    default: (
+        <DropdownIcon>
+            <rect x="4" y="4" width="16" height="17" rx="2" />
+            <path d="M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-4h4v4" />
+        </DropdownIcon>
+    ),
+};
+
+const ROOM_ICON = (
+    <DropdownIcon>
+        <path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16" />
+        <path d="M3 21h18" />
+        <path d="M9 7h6" />
+        <path d="M15 13h.5" />
+    </DropdownIcon>
+);
+
+const BUILDING_OPTIONS = Object.entries(BUILDINGS).map(([id, info], idx) => ({
     value: id,
-    label: `${info.code} — ${info.name}`,
+    label: info.code,
+    title: info.name,
+    ariaLabel: `${info.code} — ${info.name}`,
+    icon: BUILDING_ICONS[id] ?? BUILDING_ICONS.default,
+    hue: BUILDING_HUES[idx % BUILDING_HUES.length],
 }));
 
 const MISSING_CLIENT_ID = "Google sign-in isn't set up yet. Add VITE_GOOGLE_CLIENT_ID to your .env file.";
@@ -87,18 +212,17 @@ function extractPrefill(location, searchParams) {
 }
 
 /*
-Purpose: Draws one Stephen's Ruby gem SVG icon in either earned (filled) or muted state, with optional hover shimmer.
+Purpose: Draws one Stephen's Ruby gem SVG icon in either earned (filled) or muted state.
 Parameters:
        on: true when the ruby is active/filled
-       shimmer: true when the ruby is being hovered and should glow/shimmer
 Return value:
        type: JSX.Element
        description: the ruby gem SVG
 */
-function RubyGem({ on, shimmer = false }) {
+function RubyGem({ on }) {
     return (
         <svg
-            className={`submit-ruby-svg ${on ? "is-on" : "is-off"}${shimmer ? " is-shimmering" : ""}`}
+            className={`submit-ruby-svg ${on ? "is-on" : "is-off"}`}
             viewBox="0 0 24 24"
             aria-hidden="true"
             focusable="false"
@@ -128,7 +252,7 @@ function UserAvatar({ src }) {
     const activeSrc = !src || broken ? guestPfp : src;
     return (
         <img
-            className="submit-user-avatar"
+            className="submit-avatar"
             src={activeSrc}
             alt=""
             aria-hidden="true"
@@ -139,15 +263,102 @@ function UserAvatar({ src }) {
 }
 
 /*
+Purpose: Account pill matching the Dashboard AccountPill: signs guests in, or opens a sign-out menu for signed-in users and admins.
+Parameters:
+       user: signed-in Google user, or null for a guest
+       isAdmin: true when the viewer is signed in as an admin
+       onSignIn: called when a guest clicks the pill
+       onSignOut: called when Sign out is chosen from the popover menu
+Return value:
+       type: JSX.Element
+       description: the account pill and its sign-out popover
+*/
+function SubmitAccountPill({ user, isAdmin, onSignIn, onSignOut }) {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const wrapRef = useRef(null);
+
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onKey = (e) => e.key === "Escape" && setMenuOpen(false);
+        const onPointer = (e) => !wrapRef.current?.contains(e.target) && setMenuOpen(false);
+        window.addEventListener("keydown", onKey);
+        document.addEventListener("pointerdown", onPointer);
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            document.removeEventListener("pointerdown", onPointer);
+        };
+    }, [menuOpen]);
+
+    const signedIn = isAdmin || Boolean(user);
+    const label = isAdmin ? "Admin" : user ? user.email : "Guest";
+    const hint = signedIn ? "Account menu" : "Sign in with your USC Google account";
+
+    return (
+        <div className="submit-account" ref={wrapRef}>
+            <button
+                type="button"
+                className={`submit-pill${isAdmin ? " is-admin" : ""}${signedIn ? " is-signed-in" : ""}`}
+                title={hint}
+                aria-haspopup={signedIn ? "menu" : undefined}
+                aria-expanded={signedIn ? menuOpen : undefined}
+                onClick={signedIn ? () => setMenuOpen((o) => !o) : onSignIn}
+            >
+                <UserAvatar key={isAdmin ? "admin" : user?.picture ?? "none"} src={isAdmin ? undefined : user?.picture} />
+                <span className="submit-pill-label">{label}</span>
+                <span className="submit-sr-only">
+                    {signedIn ? "Signed in. Open account menu." : "Not signed in. Sign in with Google."}
+                </span>
+            </button>
+
+            {signedIn && menuOpen && (
+                <div className="submit-popover" role="menu">
+                    <button
+                        type="button"
+                        role="menuitem"
+                        className="submit-popover-btn"
+                        style={{ "--hue": "var(--red)" }}
+                        autoFocus
+                        onClick={() => {
+                            setMenuOpen(false);
+                            onSignOut();
+                        }}
+                    >
+                        <svg
+                            className="submit-popover-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                            focusable="false"
+                        >
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="M16 17l5-5-5-5" />
+                            <path d="M21 12H9" />
+                        </svg>
+                        <span className="submit-popover-label">Sign out</span>
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+/*
 Purpose: Accessible Catppuccin-themed dropdown listbox that prevents arbitrary text entry.
 Parameters:
        labelId: DOM id of the associated field label
        value: currently selected option value
-       options: array of { value, label, sublabel } choices
+       options: array of { value, label, icon, hue, title, ariaLabel } choices
        placeholder: text shown when value does not match an option
        disabled: disables opening or changing the dropdown
        locked: true when prefilled from a comfort room card and fixed for this submission
        accent: Catppuccin accent variable name ("blue", "peach", etc.)
+       variant: "sidebar" (colored acronym pills like the sidebar buttons) or "unit" (icon before unit label)
+       fallbackIcon: optional icon shown when locked before options finish loading
+       fallbackHue: optional hue used alongside fallbackIcon
        onChange: callback invoked with the newly chosen option value
 Return value:
        type: JSX.Element
@@ -161,6 +372,9 @@ function SelectDropdown({
     disabled = false,
     locked = false,
     accent = "blue",
+    variant = "unit",
+    fallbackIcon = null,
+    fallbackHue = null,
     onChange,
 }) {
     const [open, setOpen] = useState(false);
@@ -201,25 +415,36 @@ function SelectDropdown({
 
     const selectedOption = options.find((o) => o.value === value) ?? null;
     const displayText = selectedOption ? selectedOption.label : placeholder;
+    const displayIcon = selectedOption?.icon ?? (locked ? fallbackIcon : null);
+    const activeHue = selectedOption?.hue ?? (locked && fallbackHue ? fallbackHue : accent);
     const isPlaceholder = !selectedOption && !locked;
+    const isSidebar = variant === "sidebar";
 
     return (
         <div
             className={`submit-dropdown${isOpen ? " is-open" : ""}`}
             ref={wrapRef}
-            style={{ "--hue": `var(--${accent})` }}
+            style={{ "--hue": `var(--${activeHue})` }}
         >
             <button
                 type="button"
-                className={`submit-select-btn${isPlaceholder ? " is-placeholder" : ""}${locked ? " is-locked" : ""}`}
-                style={{ "--hue": `var(--${accent})` }}
+                className={`submit-select-btn${isPlaceholder ? " is-placeholder" : ""}${locked ? " is-locked" : ""}${isSidebar && selectedOption ? " is-sidebar-selected" : ""}`}
+                style={{ "--hue": `var(--${activeHue})` }}
+                title={selectedOption?.title}
                 aria-labelledby={labelId}
                 aria-haspopup="listbox"
                 aria-expanded={disabled ? undefined : isOpen}
                 disabled={disabled}
                 onClick={() => !disabled && setOpen((o) => !o)}
             >
-                <span className="submit-select-text">{displayText}</span>
+                <span className="submit-select-value">
+                    {displayIcon && (
+                        <span className="submit-select-leading-icon" aria-hidden="true">
+                            {displayIcon}
+                        </span>
+                    )}
+                    <span className="submit-select-text">{displayText}</span>
+                </span>
                 <span className={`submit-select-icon${isOpen ? " is-open" : ""}`} aria-hidden="true">
                     {locked ? (
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -235,29 +460,131 @@ function SelectDropdown({
             </button>
 
             {isOpen && (
-                <ul className="submit-select-menu" role="listbox" aria-labelledby={labelId}>
+                <ul
+                    className={`submit-select-menu${isSidebar ? " is-sidebar" : ""}`}
+                    role="listbox"
+                    aria-labelledby={labelId}
+                >
                     {options.map((opt) => {
                         const selected = opt.value === value;
+                        const optionHue = opt.hue ?? accent;
                         return (
                             <li key={opt.value} role="presentation">
                                 <button
                                     type="button"
                                     role="option"
                                     aria-selected={selected}
-                                    className={`submit-select-option${selected ? " is-selected" : ""}`}
-                                    style={{ "--hue": `var(--${accent})` }}
+                                    aria-label={opt.ariaLabel}
+                                    title={opt.title}
+                                    className={`submit-select-option${selected ? " is-selected" : ""}${isSidebar ? " is-sidebar" : ""}`}
+                                    style={{ "--hue": `var(--${optionHue})` }}
                                     onClick={() => {
                                         onChange(opt.value);
                                         setOpen(false);
                                     }}
                                 >
-                                    <span>{opt.label}</span>
+                                    {opt.icon && (
+                                        <span className="submit-option-icon-wrap" aria-hidden="true">
+                                            {opt.icon}
+                                        </span>
+                                    )}
+                                    <span className="submit-option-label">{opt.label}</span>
                                 </button>
                             </li>
                         );
                     })}
                 </ul>
             )}
+        </div>
+    );
+}
+
+/*
+Purpose: Accessible pill-button radiogroup for choosing which stall/fixture inside the chosen comfort room to review.
+Parameters:
+       labelId: DOM id of the associated field label
+       options: array of { value, label } stall choices for the chosen room
+       value: currently selected stall key
+       disabled: disables changing the stall
+       locked: true when prefilled from a bathroom card and fixed for this submission
+       fallbackOption: optional { label } shown while a locked prefill is loading
+       onChange: callback invoked with the chosen stall key
+Return value:
+       type: JSX.Element
+       description: the stall pill selector
+*/
+function StallPicker({
+    labelId,
+    options,
+    value,
+    disabled = false,
+    locked = false,
+    fallbackOption = null,
+    onChange,
+}) {
+    const btnRefs = useRef([]);
+
+    if (locked) {
+        const active = options.find((opt) => opt.value === value) ?? fallbackOption;
+        if (!active) return null;
+        return (
+            <div className="submit-stall-group" role="radiogroup" aria-labelledby={labelId}>
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked="true"
+                    className="submit-stall-pill is-selected is-locked"
+                    disabled
+                >
+                    <span className="submit-stall-label">{active.label}</span>
+                    <span className="submit-stall-lock" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="4" y="11" width="16" height="10" rx="2" />
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        );
+    }
+
+    const handleKeyDown = (e, idx) => {
+        if (disabled || options.length === 0) return;
+        let nextIdx = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+            nextIdx = (idx + 1) % options.length;
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+            nextIdx = (idx - 1 + options.length) % options.length;
+        }
+        if (nextIdx !== -1) {
+            e.preventDefault();
+            onChange(options[nextIdx].value);
+            btnRefs.current[nextIdx]?.focus();
+        }
+    };
+
+    return (
+        <div className="submit-stall-group" role="radiogroup" aria-labelledby={labelId}>
+            {options.map((opt, idx) => {
+                const selected = opt.value === value;
+                return (
+                    <button
+                        key={opt.value}
+                        ref={(el) => {
+                            btnRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={`submit-stall-pill${selected ? " is-selected" : ""}`}
+                        disabled={disabled}
+                        onClick={() => onChange(opt.value)}
+                        onKeyDown={(e) => handleKeyDown(e, idx)}
+                    >
+                        <span className="submit-stall-label">{opt.label}</span>
+                    </button>
+                );
+            })}
         </div>
     );
 }
@@ -298,7 +625,7 @@ function RubyRatingInput({ labelId, value, disabled = false, onChange }) {
     };
 
     return (
-        <div className="submit-rubies-box">
+        <div className="submit-rubies-box" data-rating={activeRating}>
             <div
                 className="submit-rubies-group"
                 role="radiogroup"
@@ -308,7 +635,7 @@ function RubyRatingInput({ labelId, value, disabled = false, onChange }) {
                 {Array.from({ length: MAX_RATING }, (_, idx) => {
                     const score = idx + 1;
                     const checked = value === score;
-                    const isShimmering = hovered > 0 && score <= hovered;
+                    const isLit = score <= activeRating;
                     return (
                         <button
                             key={score}
@@ -316,13 +643,14 @@ function RubyRatingInput({ labelId, value, disabled = false, onChange }) {
                             role="radio"
                             aria-checked={checked}
                             aria-label={`${score} out of ${MAX_RATING} Rubies`}
-                            className={`submit-ruby-btn${isShimmering ? " is-shimmering" : ""}`}
+                            className={`submit-ruby-btn${isLit ? " is-lit" : ""}`}
+                            style={{ "--i": idx }}
                             disabled={disabled}
                             onMouseEnter={() => !disabled && setHovered(score)}
                             onClick={() => onChange(score)}
                             onKeyDown={(e) => handleKeyDown(e, score)}
                         >
-                            <RubyGem on={score <= activeRating} shimmer={isShimmering} />
+                            <RubyGem on={isLit} />
                         </button>
                     );
                 })}
@@ -349,7 +677,8 @@ function SubmitReviewView({ initialPrefill }) {
     const homePath = adminEmail ? "/admin" : "/student";
 
     const buildingLabelId = useId();
-    const unitLabelId = useId();
+    const roomLabelId = useId();
+    const stallLabelId = useId();
     const ratingLabelId = useId();
     const commentId = useId();
 
@@ -363,6 +692,7 @@ function SubmitReviewView({ initialPrefill }) {
     const [unitsError, setUnitsError] = useState("");
     const [fetchAttempt, setFetchAttempt] = useState(0);
 
+    const [selectedRoomCode, setSelectedRoomCode] = useState("");
     const [selectedUnitKey, setSelectedUnitKey] = useState("");
     const [isLocked, setIsLocked] = useState(initialPrefill.locked);
 
@@ -404,9 +734,11 @@ function SubmitReviewView({ initialPrefill }) {
                     });
 
                     if (matched) {
+                        setSelectedRoomCode(matched.room_code);
                         setSelectedUnitKey(unitKeyOf(matched));
                         setIsLocked(Boolean(prefill.locked));
                     } else {
+                        setSelectedRoomCode("");
                         setSelectedUnitKey("");
                         setIsLocked(false);
                         setError(
@@ -427,14 +759,33 @@ function SubmitReviewView({ initialPrefill }) {
 
     const selectedBuilding = getBuilding(buildingId);
 
-    const unitDropdownOptions = useMemo(
-        () =>
-            units.map((u) => ({
+    const roomDropdownOptions = useMemo(() => {
+        const seen = new Set();
+        const rooms = [];
+        for (const u of units) {
+            if (u.room_code && !seen.has(u.room_code)) {
+                seen.add(u.room_code);
+                rooms.push(u.room_code);
+            }
+        }
+        rooms.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+        return rooms.map((roomCode) => ({
+            value: roomCode,
+            label: roomCode,
+            icon: ROOM_ICON,
+            hue: "peach",
+        }));
+    }, [units]);
+
+    const stallOptions = useMemo(() => {
+        if (!selectedRoomCode) return [];
+        return units
+            .filter((u) => u.room_code === selectedRoomCode)
+            .map((u) => ({
                 value: unitKeyOf(u),
-                label: `${u.room_code} — ${u.unit}`,
-            })),
-        [units]
-    );
+                label: u.unit,
+            }));
+    }, [units, selectedRoomCode]);
 
     const selectedUnit = useMemo(
         () => units.find((u) => unitKeyOf(u) === selectedUnitKey) ?? null,
@@ -485,6 +836,7 @@ function SubmitReviewView({ initialPrefill }) {
             if (isLocked || nextBuildingId === buildingId) return;
             pendingPrefillRef.current = null;
             setBuildingId(nextBuildingId);
+            setSelectedRoomCode("");
             setSelectedUnitKey("");
             setUnits([]);
             setUnitsError("");
@@ -495,9 +847,28 @@ function SubmitReviewView({ initialPrefill }) {
     );
 
     /*
-    Purpose: Updates the selected comfort room unit in manual mode.
+    Purpose: Updates the selected comfort room code and resets (or auto-picks when unique) the stall choice.
     Parameters:
-           nextUnitKey: chosen unit key from the unit dropdown
+           nextRoomCode: chosen room code from the Comfort Room Unit dropdown (e.g. "LB112")
+    Return value:
+           type: void
+           description: NULL
+    */
+    const handleRoomChange = useCallback(
+        (nextRoomCode) => {
+            if (isLocked || nextRoomCode === selectedRoomCode) return;
+            setSelectedRoomCode(nextRoomCode);
+            const matchingStalls = units.filter((u) => u.room_code === nextRoomCode);
+            setSelectedUnitKey(matchingStalls.length === 1 ? unitKeyOf(matchingStalls[0]) : "");
+            setError("");
+        },
+        [isLocked, selectedRoomCode, units]
+    );
+
+    /*
+    Purpose: Updates the selected stall in manual mode.
+    Parameters:
+           nextUnitKey: chosen stall key from the stall pills
     Return value:
            type: void
            description: NULL
@@ -538,6 +909,7 @@ function SubmitReviewView({ initialPrefill }) {
         setComment("");
         setError("");
         setIsLocked(false);
+        setSelectedRoomCode("");
         setSelectedUnitKey("");
         if (location.search) {
             navigate("/reviews/submit", { replace: true });
@@ -569,8 +941,13 @@ function SubmitReviewView({ initialPrefill }) {
             return;
         }
 
-        if (unitsStatus !== "ready" || !selectedUnit) {
-            setError("Please select a valid comfort room unit for this building.");
+        if (unitsStatus !== "ready" || !selectedRoomCode) {
+            setError("Please select a comfort room unit for this building.");
+            return;
+        }
+
+        if (!selectedUnit) {
+            setError("Please select a stall for this comfort room.");
             return;
         }
 
@@ -625,28 +1002,37 @@ function SubmitReviewView({ initialPrefill }) {
         setSubmitting(false);
     }
 
-    let unitPlaceholder = "Select a building first";
+    let roomPlaceholder = "Select a building first";
     if (buildingId) {
         if (unitsStatus === "loading") {
-            unitPlaceholder =
-                isLocked && initialPrefill.roomCode && initialPrefill.unitName
-                    ? `${initialPrefill.roomCode} — ${initialPrefill.unitName}`
+            roomPlaceholder =
+                isLocked && initialPrefill.roomCode
+                    ? initialPrefill.roomCode
                     : "Loading comfort room units…";
         } else if (unitsStatus === "error") {
-            unitPlaceholder = "Could not load comfort room units";
-        } else if (units.length === 0) {
-            unitPlaceholder = "No comfort room units available yet";
+            roomPlaceholder = "Could not load comfort room units";
+        } else if (roomDropdownOptions.length === 0) {
+            roomPlaceholder = "No comfort room units available yet";
         } else {
-            unitPlaceholder = "Select a comfort room unit…";
+            roomPlaceholder = "Select a comfort room unit…";
         }
     }
 
-    const unitDropdownDisabled =
+    const roomDropdownDisabled =
         submitting ||
         isLocked ||
         !buildingId ||
         unitsStatus !== "ready" ||
-        units.length === 0;
+        roomDropdownOptions.length === 0;
+
+    const lockedStallFallback =
+        isLocked && initialPrefill.unitName
+            ? { label: initialPrefill.unitName }
+            : null;
+
+    const showStallPicker =
+        (unitsStatus === "ready" && Boolean(selectedRoomCode) && stallOptions.length > 0) ||
+        Boolean(lockedStallFallback);
 
     const canSubmit =
         Boolean(user && sessionValid) &&
@@ -668,6 +1054,16 @@ function SubmitReviewView({ initialPrefill }) {
               }`
             : null;
 
+    const handleAccountSignOut = () => {
+        if (adminEmail) {
+            signOutAdmin();
+            navigate("/", { replace: true });
+        } else {
+            signOut();
+            setSubmittedReview(null);
+        }
+    };
+
     return (
         <main className="submit-page">
             <div className="submit-topbar">
@@ -686,24 +1082,12 @@ function SubmitReviewView({ initialPrefill }) {
                     </svg>
                 </button>
 
-                <div className={`submit-user-chip${user || adminEmail ? "" : " is-guest"}`}>
-                    <UserAvatar key={adminEmail ? "admin" : user?.picture ?? "guest"} src={adminEmail ? undefined : user?.picture} />
-                    <span className="submit-user-email" title={adminEmail ? `${adminEmail} (admin)` : user ? user.email : "Guest"}>
-                        {adminEmail ? `${adminEmail} (admin)` : user ? user.email : "Not signed in"}
-                    </span>
-                    {!adminEmail && user && (
-                        <button
-                            type="button"
-                            className="submit-signout-link"
-                            onClick={() => {
-                                signOut();
-                                setSubmittedReview(null);
-                            }}
-                        >
-                            Sign out
-                        </button>
-                    )}
-                </div>
+                <SubmitAccountPill
+                    user={user}
+                    isAdmin={Boolean(adminEmail)}
+                    onSignIn={handleGoogleSignIn}
+                    onSignOut={handleAccountSignOut}
+                />
             </div>
 
             <section className="submit-card" aria-labelledby="submit-review-heading">
@@ -768,7 +1152,10 @@ function SubmitReviewView({ initialPrefill }) {
                             <div className="submit-summary-meta">
                                 <div>
                                     <p className="submit-summary-place">
-                                        {submittedReview.room_code} — {submittedReview.unit}
+                                        <span className="submit-summary-place-icon" aria-hidden="true">
+                                            {ROOM_ICON}
+                                        </span>
+                                        <span>{submittedReview.room_code} — {submittedReview.unit}</span>
                                     </p>
                                     <p className="submit-summary-sub">
                                         {submittedReview.buildingName} ({submittedReview.building}) · {submittedReview.user_email}
@@ -776,11 +1163,14 @@ function SubmitReviewView({ initialPrefill }) {
                                 </div>
                                 <div
                                     className="submit-summary-rubies"
+                                    data-rating={submittedReview.rating}
                                     role="img"
                                     aria-label={`Rated ${submittedReview.rating} out of ${MAX_RATING} Rubies`}
                                 >
                                     {Array.from({ length: MAX_RATING }, (_, i) => (
-                                        <RubyGem key={i} on={i < submittedReview.rating} />
+                                        <span key={i} className="submit-summary-ruby" style={{ "--i": i }}>
+                                            <RubyGem on={i < submittedReview.rating} />
+                                        </span>
                                     ))}
                                 </div>
                             </div>
@@ -826,24 +1216,28 @@ function SubmitReviewView({ initialPrefill }) {
                                     disabled={submitting || isLocked}
                                     locked={isLocked}
                                     accent="blue"
+                                    variant="sidebar"
                                     onChange={handleBuildingChange}
                                 />
                             </div>
 
                             <div className="submit-field">
                                 <div className="submit-label-row">
-                                    <span id={unitLabelId} className="submit-label">Comfort Room Unit</span>
+                                    <span id={roomLabelId} className="submit-label">Comfort Room Unit</span>
                                     {isLocked && <span className="submit-badge">Prefilled</span>}
                                 </div>
                                 <SelectDropdown
-                                    labelId={unitLabelId}
-                                    value={selectedUnitKey}
-                                    options={unitDropdownOptions}
-                                    placeholder={unitPlaceholder}
-                                    disabled={unitDropdownDisabled}
+                                    labelId={roomLabelId}
+                                    value={selectedRoomCode}
+                                    options={roomDropdownOptions}
+                                    placeholder={roomPlaceholder}
+                                    disabled={roomDropdownDisabled}
                                     locked={isLocked}
                                     accent="peach"
-                                    onChange={handleUnitChange}
+                                    variant="unit"
+                                    fallbackIcon={isLocked && initialPrefill.roomCode ? ROOM_ICON : null}
+                                    fallbackHue={isLocked && initialPrefill.roomCode ? "peach" : null}
+                                    onChange={handleRoomChange}
                                 />
                                 {unitsStatus === "error" && (
                                     <div className="submit-inline-retry" role="alert">
@@ -857,13 +1251,37 @@ function SubmitReviewView({ initialPrefill }) {
                                         </button>
                                     </div>
                                 )}
-                                {buildingId && unitsStatus === "ready" && units.length === 0 && (
+                                {buildingId && unitsStatus === "ready" && roomDropdownOptions.length === 0 && (
                                     <p className="submit-hint">
                                         No comfort room units have been added for {selectedBuilding?.code} yet. Choose another building to continue.
                                     </p>
                                 )}
                             </div>
                         </div>
+
+                        {showStallPicker && (
+                            <div className="submit-field">
+                                <div className="submit-label-row">
+                                    <span id={stallLabelId} className="submit-label">Stall</span>
+                                    {isLocked ? (
+                                        <span className="submit-badge">Prefilled</span>
+                                    ) : (
+                                        <span className="submit-stall-hint">
+                                            Choose which stall in {selectedRoomCode}
+                                        </span>
+                                    )}
+                                </div>
+                                <StallPicker
+                                    labelId={stallLabelId}
+                                    options={stallOptions}
+                                    value={selectedUnitKey}
+                                    disabled={submitting || isLocked}
+                                    locked={isLocked}
+                                    fallbackOption={lockedStallFallback}
+                                    onChange={handleUnitChange}
+                                />
+                            </div>
+                        )}
 
                         <div className="submit-field">
                             <div className="submit-label-row">
