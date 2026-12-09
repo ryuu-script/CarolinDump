@@ -13,7 +13,7 @@ import { fetchTables } from "../../server-api/tables.js";
 import "../stylesheets/sudo_mode.css";
 
 /*
-Purpose: Renders the clickable list of database tables.
+Purpose: Renders the database tables as a grid of clickable cards.
 Parameters:
        basePath: path the table links open, for example "/sudo/data" (the table name is added at the end)
        hue: name of the accent colour of the page ("green", "peach", ...)
@@ -59,7 +59,7 @@ function Table_Picker({ basePath, hue }) {
         <div className="sudo-embed">
             <section className="sudo-section" aria-labelledby="sudo-tables-heading">
                 <div className="sudo-section-head">
-                    <h2 id="sudo-tables-heading" className="sudo-section-title">Choose a table</h2>
+                    <h2 id="sudo-tables-heading" className="sudo-section-title">Choose a Table</h2>
                     {status === "ready" && (
                         <p className="sudo-count" aria-live="polite">
                             {`${tables.length} ${tables.length === 1 ? "table" : "tables"}`}
@@ -83,7 +83,7 @@ function Table_Picker({ basePath, hue }) {
                         <p>No tables found</p>
                     </div>
                 ) : (
-                    <ul className="sudo-table-list" aria-label="Database tables">
+                    <ul className="sudo-table-grid" aria-label="Database tables">
                         {tables.map((table, index) => (
                             <li key={table.name} style={{ "--i": index }}>
                                 <Link
@@ -93,7 +93,8 @@ function Table_Picker({ basePath, hue }) {
                                 >
                                     <span className="sudo-table-name">{table.name}</span>
                                     <span className="sudo-table-rows">
-                                        {`${table.row_count} ${table.row_count === 1 ? "row" : "rows"}`}
+                                        <span className="sudo-table-count">{table.row_count}</span>
+                                        {table.row_count === 1 ? "row" : "rows"}
                                     </span>
                                     <span className="sudo-table-arrow" aria-hidden="true">›</span>
                                 </Link>

@@ -35,7 +35,7 @@ Return value:
        type: JSX.Element
        description: an h1 with the given title
 */
-const PlaceholderPage = ({ title = "Placeholder page" }) => <h1>{title}</h1>
+const PlaceholderPage = ({ title = "Placeholder Page" }) => <h1>{title}</h1>
 
 /*
 Purpose: Declares all routes of the app and renders the page that matches the current URL.

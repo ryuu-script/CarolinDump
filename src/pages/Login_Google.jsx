@@ -16,15 +16,15 @@ const REDIRECT_SECONDS = 5;
 
 const MESSAGES = {
     rejected: {
-        title: "You must be a Carolinian to log-in...",
+        title: "You Must Be a Carolinian to Log In...",
         text: "Only @usc.edu.ph accounts can sign in to CarolinDump.",
     },
     cancelled: {
-        title: "Sign-in cancelled",
+        title: "Sign-In Cancelled",
         text: "You closed the Google sign-in before it finished.",
     },
     error: {
-        title: "We couldn't verify that sign-in",
+        title: "We Couldn't Verify That Sign-In",
         text: "Something went wrong while checking your Google account. Please try again.",
     },
 };
@@ -64,7 +64,7 @@ function Login_Google() {
     if (ok) {
         return (
             <main className="auth-page">
-                <h1 className="auth-title auth-title-ok">You're signed in</h1>
+                <h1 className="auth-title auth-title-ok">You're Signed In</h1>
                 <p className="auth-text">Taking you back to the dashboard…</p>
             </main>
         );

@@ -13,7 +13,7 @@ import cors from "cors";
 import mysql from "mysql2/promise";
 import nodemailer from "nodemailer";
 import { verifyPassword, DUMMY_HASH } from "./password_manager.js";
-import { esc, loadTable, registerAdminDataRoutes } from "./admin_data_routes.js";
+import { esc, loadTable, registerAdminDataRoutes, UPLOAD_DIR } from "./admin_data_routes.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 
@@ -740,6 +740,9 @@ app.get("/api/admin/tables", requireAdmin, async (req, res) => {
 
 // Data Manager and Inspector: generic routes that work on any table (see admin_data_routes.js).
 registerAdminDataRoutes(app, { pool, requireAdmin });
+
+// Pictures uploaded through the Data Manager (never executed or sniffed as another type).
+app.use("/uploads", express.static(UPLOAD_DIR, { fallthrough: false, index: false, setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff") }));
 
 const port = Number(process.env.PORT ?? 3001);
 const dist = fileURLToPath(new URL("../dist", import.meta.url));

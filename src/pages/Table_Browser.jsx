@@ -137,7 +137,7 @@ function Table_BrowserView({ mode, tableName }) {
         setDeleteError("");
         try {
             await deleteRow(tableName, rowKey(table, confirm));
-            setNotice("Row deleted (hidden from the app, still in the database).");
+            setNotice("Row deleted.");
             setConfirm(null);
             setAttempt((n) => n + 1);
         } catch (err) {
@@ -185,13 +185,13 @@ function Table_BrowserView({ mode, tableName }) {
 
             {manage && table && table.editable && !table.softDelete && (
                 <div className="dm-notice is-warn" role="status">
-                    This table has no deleted-or-not column, so its rows can be added and edited but not deleted.
+                    Rows in this table can be added and edited, but not deleted.
                 </div>
             )}
 
             {manage && table && !table.editable && (
                 <div className="dm-notice is-warn" role="status">
-                    This table has no usable primary key, so rows can be added but not edited or deleted.
+                    Rows in this table can be added, but not edited or deleted.
                 </div>
             )}
 
@@ -297,9 +297,9 @@ function Table_BrowserView({ mode, tableName }) {
             {confirm && table && table.softDelete && (
                 <div className="dm-overlay" role="presentation" onClick={() => !busy && setConfirm(null)}>
                     <div className="dm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dm-confirm-title" onClick={(e) => e.stopPropagation()}>
-                        <h2 id="dm-confirm-title" className="dm-dialog-title">Delete this row?</h2>
+                        <h2 id="dm-confirm-title" className="dm-dialog-title">Delete This Row?</h2>
                         <p className="dm-dialog-text">
-                            {`It will be marked as deleted (${table.softDelete.column} = ${table.softDelete.deleted}) and hidden from the app and from editing. The data stays in the database.`}
+                            This row will be hidden from the app. Its data stays in the database.
                         </p>
                         <p className="dm-dialog-row">
                             {table.primaryKey.map((name) => `${name}: ${confirm[name]}`).join(", ")}

@@ -292,7 +292,7 @@ function SignInPrompt({ onSignIn, onClose, error }) {
                 aria-labelledby="dash-modal-title"
                 onClick={(e) => e.stopPropagation()}
             >
-                <h2 id="dash-modal-title" className="dash-modal-title">Sign in to submit a review</h2>
+                <h2 id="dash-modal-title" className="dash-modal-title">Sign In to Submit a Review</h2>
                 <p className="dash-modal-text">
                     Reviews are for Carolinians. Sign in with your @{ALLOWED_DOMAIN} Google account to continue.
                     Google opens in a new tab.

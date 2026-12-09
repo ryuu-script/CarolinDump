@@ -16,6 +16,13 @@ export const SECRET_COLUMNS = /^password_hash$/i;
 // Columns that hold pictures (img1, image_url, photo, ...): their values are links, so sorting by them is pointless
 export const IMAGE_COLUMNS = /^(img|image|photo|picture|pic|thumbnail)/i;
 
+// Timestamp columns the program fills in by itself: created_at is set when a row is added, updated_at on every change. They are never shown in the editor and can't be sent by hand.
+export const AUTO_TIMESTAMP_CREATED = /^(created|inserted)_(at|on)$/i;
+export const AUTO_TIMESTAMP_UPDATED = /^(updated|modified)_(at|on)$/i;
+
+// Uploaded pictures are saved by the server under /uploads and a column stores that link only.
+export const UPLOAD_URL = /^\/uploads\/[a-f0-9]{32}\.(png|jpg|webp|gif)$/;
+
 const INT_RANGES = {
     tinyint: { signed: ["-128", "127"], unsigned: ["0", "255"] },
     smallint: { signed: ["-32768", "32767"], unsigned: ["0", "65535"] },
@@ -116,6 +123,13 @@ export function describeColumn(c) {
         spec.kind = "binary";
     }
 
+    if (spec.kind === "text" && IMAGE_COLUMNS.test(spec.name)) spec.image = true;
+
+    if (spec.kind === "datetime") {
+        if (AUTO_TIMESTAMP_CREATED.test(spec.name)) spec.autoTimestamp = "created";
+        else if (AUTO_TIMESTAMP_UPDATED.test(spec.name)) spec.autoTimestamp = "updated";
+    }
+
     if (spec.kind === "text" && SECRET_COLUMNS.test(spec.name)) {
         spec.secret = true;
         spec.minLength = 4;
@@ -163,7 +177,12 @@ export function describeTable(rawColumns) {
             col.lockReason = "Managed automatically. Use Delete on the table page; it can't be typed in.";
         } else if (col.autoIncrement) {
             col.locked = true;
+            col.hidden = true;
             col.lockReason = "Numbered automatically by the database.";
+        } else if (col.autoTimestamp) {
+            col.locked = true;
+            col.hidden = true;
+            col.lockReason = col.autoTimestamp === "created" ? "Set automatically when the row is added." : "Updated automatically whenever the row changes.";
         } else if (col.generated) {
             col.locked = true;
             col.lockReason = "Calculated by the database.";
@@ -303,6 +322,7 @@ export function validateValue(spec, raw) {
             return pass(t);
         }
         case "text": {
+            if (spec.image && !UPLOAD_URL.test(text)) return fail("Upload an image (PNG, JPG, WEBP or GIF).");
             if (spec.format === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return fail("Enter a valid email address.");
             if ([...text].length > spec.maxLength) return fail(`At most ${spec.maxLength} characters.`);
             if (spec.minLength && [...text].length < spec.minLength) return fail(`At least ${spec.minLength} characters.`);
@@ -382,7 +402,7 @@ export function describeLimits(spec) {
             ? `Whole number, up to ${spec.precision} digits`
             : `Number, up to ${spec.precision - spec.scale} digits before and ${spec.scale} after the decimal point`;
         case "float": return "Number";
-        case "text": return spec.secret ? `Password, ${spec.minLength} to ${spec.maxLength} characters` : spec.format === "email" ? `Email address, up to ${spec.maxLength} characters` : `Up to ${spec.maxLength} characters`;
+        case "text": return spec.image ? "Image file: PNG, JPG, WEBP or GIF, up to 5 MB" : spec.secret ? `Password, ${spec.minLength} to ${spec.maxLength} characters` : spec.format === "email" ? `Email address, up to ${spec.maxLength} characters` : `Up to ${spec.maxLength} characters`;
         case "longtext": return "Long text";
         case "enum": return "Pick one option";
         case "set": return "Pick any of the options";

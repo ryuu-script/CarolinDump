@@ -1101,7 +1101,7 @@ function SubmitReviewView({ initialPrefill }) {
                 {!sessionValid ? (
                     <div className="submit-gate">
                         <h2 className="submit-gate-title">
-                            {user ? "Verify your USC Google session" : "Sign in with your USC Google account"}
+                            {user ? "Verify Your USC Google Session" : "Sign In with Your USC Google Account"}
                         </h2>
                         <p className="submit-gate-text">
                             {user
@@ -1145,7 +1145,7 @@ function SubmitReviewView({ initialPrefill }) {
                             >
                                 <path d="M20 6L9 17l-5-5" />
                             </svg>
-                            <h2 className="submit-success-title">Review submitted!</h2>
+                            <h2 className="submit-success-title">Review Submitted!</h2>
                         </div>
 
                         <div className="submit-summary-card">

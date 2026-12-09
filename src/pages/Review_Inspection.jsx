@@ -201,7 +201,7 @@ function RejectDialog({ review, onConfirm, onClose }) {
                 onClick={(e) => e.stopPropagation()}
                 onSubmit={handleSubmit}
             >
-                <h2 id={titleId} className="inspect-modal-title">Reject this review?</h2>
+                <h2 id={titleId} className="inspect-modal-title">Reject This Review?</h2>
                 <p className="inspect-modal-text">
                     {review.user_email} will get an email through Gmail with the reasons below,
                     and the review will be hidden from the site.

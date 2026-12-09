@@ -196,6 +196,8 @@ CarolinDump/
 | `GET` | `/api/admin/tables/:name/rows` | Admin only. One page of rows (`?page=&pageSize=&q=`) |
 | `GET` | `/api/admin/tables/:name/row` | Admin only. One row by key (`?key={"id":"1"}`) |
 | `POST` / `PATCH` / `DELETE` | `/api/admin/tables/:name/rows` | Admin only. Add, edit, or delete a row of any table |
+| `POST` | `/api/admin/uploads` | Admin only. Saves one picture (PNG, JPG, WEBP or GIF, up to 5 MB; the raw file as the body) and returns its `/uploads/...` link |
+| `GET` | `/uploads/:file` | Serves an uploaded picture |
 
 ### Data Manager and Inspector
 
@@ -204,7 +206,9 @@ Both tools read each table's columns straight from the database (`information_sc
 - **Inspector** is read-only: view and search any table.
 - **Data Manager** adds, edits and deletes rows through one universal editor. Every column gets an input that matches its type: number columns refuse letters and symbols while typing, text columns stop at their maximum length, enum/set columns show their options, dates use pickers, and values are checked again on the server.
 - **The deleted-or-not column** (a `TINYINT(1)` named like `is_visible`, `is_deleted`, `deleted`, `hidden`, `active`...; see `FLAG_ALIVE_NAMES` / `FLAG_DEAD_NAMES` in `server-api/column_rules.js`) can never be typed into. New rows get the "in use" value automatically, and **Delete** only flips it to the "deleted" value, so the row stays in the database. Tables without such a column lose the row permanently after a confirmation.
-- Auto-numbered, calculated and auto-updating columns are read-only; key columns can't be changed while editing; `password_hash` is entered as a password and hashed by the server; an admin can't delete the account they are signed in with.
+- **Auto-numbered `id` columns and `created_at` / `updated_at` are not shown in the Add/Edit form at all.** The database numbers the row, and the server stamps `created_at` when a row is added and `updated_at` on every edit (values sent for them are rejected).
+- **Image columns** (`img1`, `image_url`, `photo`, ...; see `IMAGE_COLUMNS` in `server-api/column_rules.js`) use a file picker with a preview, Replace and Remove, instead of a text box. Files are checked by content, saved in the gitignored `uploads/` folder, and the column stores the `/uploads/...` link.
+- Other calculated and auto-updating columns are read-only; key columns can't be changed while editing; `password_hash` is entered as a password and hashed by the server; an admin can't delete the account they are signed in with.
 
 Admin sessions are kept in the server's memory, so every admin has to sign in again after a server restart or after 8 hours.
 
@@ -245,6 +249,8 @@ On the first run, `--set` creates a `.env` file with blank values. Fill in the b
 | `bash qstart.sh --set` | Pull the latest code, run checks, install dependencies, create `.env`, and seed the database |
 | `bash qstart.sh --run` | Open the SSH tunnel, connect to the database, and start the Vite dev server and API server |
 | `bash qstart.sh --all` | Run `--set`, then `--run` |
+| `bash qstart.sh --seed-db` | Seed the database on its own (opens the SSH tunnel if needed). Only inserts sample data when `bathrooms` is empty |
+| `bash qstart.sh --seed-db --clear` | Wipe `reviews` and `bathrooms`, then reseed. Asks for confirmation first; add `-y` to skip the question. **Destroys existing data** |
 | `bash qstart.sh --set --reinstall` | Delete `node_modules` and reinstall from scratch |
 | `bash qstart.sh --help` | Show usage |
 
@@ -308,7 +314,7 @@ Notes:
 | `npm run build` | Build the frontend into `dist/` |
 | `npm run preview` | Preview the production build locally |
 | `npm run lint` | Run Oxlint |
-| `npm run seed` | Create missing tables, upgrade older ones (review `status` and `is_visible` columns), make sure the admin accounts exist, and insert sample bathrooms and reviews. Sample data is skipped if bathrooms already exist |
+| `npm run seed` | Create missing tables, upgrade older ones (review `status` and `is_visible` columns), make sure the admin accounts exist, and insert sample bathrooms and reviews for the LB building's comfort rooms. Sample data is skipped if bathrooms already exist |
 | `npm run seed:fresh` | Wipe reviews and bathrooms, then reseed. **Destroys existing data** |
 
 ## Deploying Updates to the Server

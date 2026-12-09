@@ -460,3 +460,40 @@ Section: Editor Form
 @media (prefers-reduced-motion: reduce) {
     .dm-btn, .dm-input { transition: none; }
 }
+
+/*
+Section: Image upload field
+*/
+.dm-image {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.6);
+    align-items: flex-start;
+}
+
+.dm-image-preview {
+    max-width: min(100%, calc(var(--u) * 16));
+    max-height: calc(var(--u) * 12);
+    object-fit: contain;
+    background: var(--crust);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--u) * 0.8);
+}
+
+.dm-image-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, calc(var(--u) * 16));
+    min-height: calc(var(--u) * 6);
+    color: var(--muted);
+    background: var(--crust);
+    border: 1px dashed var(--border);
+    border-radius: calc(var(--u) * 0.8);
+}
+
+.dm-image-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--u) * 0.5);
+}

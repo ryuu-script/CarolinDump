@@ -22,7 +22,7 @@ Return value:
 function Dashboard({ role = "student" }) {
     return (
         <main className={`dashboard dashboard-${role}`}>
-            <h1 className="dashboard-heading">Campus map</h1>
+            <h1 className="dashboard-heading">Campus Map</h1>
             <CampusMap />
             <Dash_Elements role={role} />
         </main>

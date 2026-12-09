@@ -4,8 +4,12 @@
 # Usage:   bash qstart.sh --set               set up the project (checks, dependencies, .env, seed database)
 #          bash qstart.sh --run               open the SSH tunnel, connect the database, start the app
 #          bash qstart.sh --all               --set, then --run
+#          bash qstart.sh --seed-db           seed the database (only fills it when bathrooms is empty)
+#          bash qstart.sh --seed-db --clear   clear reviews and bathrooms, then reseed
 #
 # Option:  --reinstall                        (with --set / --all) wipe node_modules and reinstall from scratch
+#          --clear                            (with --seed-db) wipe the database before seeding
+#          -y, --yes                          (with --seed-db --clear) skip the confirmation question
 
 set -eE
 SCRIPT="$(basename "$0")"
@@ -43,9 +47,14 @@ Modes (at least one is required):
   --run         Open the SSH tunnel, connect the database, and start the app
                 (Vite dev server + API server)
   --all         Run both: --set, then --run
+  --seed-db     Seed the database on its own (opens the SSH tunnel if needed).
+                Only inserts the sample data when the bathrooms table is empty.
+                Add --clear to wipe reviews and bathrooms first, then reseed.
 
 Options:
   --reinstall   Wipe node_modules and reinstall from scratch (used with --set / --all)
+  --clear       Wipe reviews and bathrooms before seeding (used with --seed-db)
+  -y, --yes     Don't ask for confirmation before --clear
   -h, --help    Show this help
 EOF
 }
@@ -53,6 +62,9 @@ EOF
 # Read flags
 DO_SET=0
 DO_RUN=0
+DO_SEED=0
+CLEAR_DB=0
+ASSUME_YES=0
 REINSTALL=0
 ORIG_ARGS=("$@")
 
@@ -66,6 +78,9 @@ for arg in "$@"; do
         --set)       DO_SET=1 ;;
         --run)       DO_RUN=1 ;;
         --all)       DO_SET=1; DO_RUN=1 ;;
+        --seed-db)   DO_SEED=1 ;;
+        --clear)     CLEAR_DB=1 ;;
+        -y|--yes)    ASSUME_YES=1 ;;
         --reinstall) REINSTALL=1 ;;
         -h|--help)   usage; exit 0 ;;
         *)
@@ -76,14 +91,22 @@ for arg in "$@"; do
     esac
 done
 
-if [ "$DO_SET" -eq 0 ] && [ "$DO_RUN" -eq 0 ]; then
-    printf '%s needs a mode: --set, --run or --all\n\n' "$SCRIPT" >&2
+if [ "$DO_SET" -eq 0 ] && [ "$DO_RUN" -eq 0 ] && [ "$DO_SEED" -eq 0 ]; then
+    printf '%s needs a mode: --set, --run, --all or --seed-db\n\n' "$SCRIPT" >&2
     usage >&2
     exit 1
 fi
 if [ "$REINSTALL" -eq 1 ] && [ "$DO_SET" -eq 0 ]; then
     warn "--reinstall only applies to --set / --all (ignored)."
     REINSTALL=0
+fi
+if [ "$CLEAR_DB" -eq 1 ] && [ "$DO_SEED" -eq 0 ]; then
+    printf -- '--clear only works together with --seed-db\n\n' >&2
+    usage >&2
+    exit 1
+fi
+if [ "$ASSUME_YES" -eq 1 ] && [ "$CLEAR_DB" -eq 0 ]; then
+    warn "--yes only applies to --seed-db --clear (ignored)."
 fi
 
 env_report() {
@@ -278,6 +301,91 @@ tunnel_hints() {
 # .env helper: value of a key (empty if missing)
 ENV_FILE=".env"
 env_get() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\r'; }
+
+# Seeds the database. $1 = 1 wipes reviews and bathrooms first, 0 only seeds an empty database.
+# Opens the SSH tunnel when .env points at it. Returns 1 when seeding did not happen.
+seed_database() {
+    local clear=${1:-0}
+    local seed_args=()
+    [ "$clear" -eq 1 ] && seed_args=(--force)
+
+    if [ ! -f "$ENV_FILE" ]; then
+        warn "No .env file, skipping database seeding."
+        hint "Run first:  bash $SCRIPT --set   (it creates .env, then fill in the blanks)"
+        return 1
+    fi
+    if grep -Eq '^(DB_USER|DB_PASSWORD)=[[:space:]]*$' "$ENV_FILE"; then
+        warn "Skipping database seeding: DB_USER or DB_PASSWORD in .env is blank."
+        hint "Fill them in, then run:  bash $SCRIPT --seed-db"
+        return 1
+    fi
+    if [ ! -f server-api/database_seeder.js ]; then
+        warn "server-api/database_seeder.js not found, skipping database seeding."
+        return 1
+    fi
+    if ! command -v node >/dev/null 2>&1; then
+        warn "Node.js not found, skipping database seeding."
+        hint "Run first:  bash $SCRIPT --set"
+        return 1
+    fi
+
+    local db_host db_port
+    db_host=$(env_get DB_HOST)
+    db_port=$(env_get DB_PORT)
+    case "${db_host:-localhost}" in
+        localhost|127.0.0.1)
+            # The database sits behind the SSH tunnel, so the tunnel must be up to seed it.
+            if [ "${db_port:-3306}" = "$TUNNEL_LOCAL_PORT" ]; then
+                echo "DB_PORT is $TUNNEL_LOCAL_PORT, so the database is reached through the SSH tunnel."
+                if ! start_tunnel; then
+                    warn "Could not open the SSH tunnel ($TUNNEL_ERR), skipping database seeding."
+                    tunnel_hints
+                    hint "Try again later with:  bash $SCRIPT --seed-db"
+                    return 1
+                fi
+            fi
+            ;;
+    esac
+
+    if node server-api/database_seeder.js "${seed_args[@]}"; then
+        if [ "$clear" -eq 1 ]; then
+            ok "Database cleared and reseeded"
+        else
+            ok "Database seed check done"
+        fi
+        return 0
+    fi
+    warn "Database seeding failed (setup continues). Read the message above."
+    hint "Common causes: wrong DB_HOST / DB_USER / DB_PASSWORD / DB_PORT in .env, or no network access to the database server."
+    hint "Try again later with:  bash $SCRIPT --seed-db"
+    return 1
+}
+
+# --seed-db : seed (or clear and reseed) the database on its own
+do_seed_db() {
+    PHASE_LABEL="Database seeding"
+    CURRENT_STEP="S1. Seeding the database"
+
+    if [ "$CLEAR_DB" -eq 1 ]; then
+        warn "--clear will DELETE every row in the reviews and bathrooms tables, then reseed them."
+        if [ "$ASSUME_YES" -eq 0 ]; then
+            local answer=""
+            if [ -r /dev/tty ]; then
+                read -r -p "  Type 'yes' to continue: " answer </dev/tty || true
+            else
+                fail "--clear needs a confirmation, but there is no terminal to ask on." \
+                    "Re-run with -y to skip the question:  bash $SCRIPT --seed-db --clear -y"
+            fi
+            if [ "$answer" != "yes" ]; then
+                echo "Cancelled, the database was not changed."
+                return 0
+            fi
+        fi
+    fi
+
+    seed_database "$CLEAR_DB" || fail "Database seeding did not complete." \
+        "Read the message above; the usual causes are the .env login or the SSH tunnel."
+}
 
 # --set : project setup
 BANNER_TEXT="CREATED BY: Christian J. Salang,  GitHub: ryuu-script"
@@ -598,42 +706,13 @@ ENV
         ok ".env has a database login"
     fi
 
-    # 10. Seed the database if it is empty
+    # 10. Seed the database if it is empty (skipped when --seed-db is given, which does it on its own)
     CURRENT_STEP="10. Seeding the database"
     echo
-    if grep -Eq '^(DB_USER|DB_PASSWORD)=[[:space:]]*$' "$ENV_FILE"; then
-        warn "Skipping database seeding: DB_USER or DB_PASSWORD in .env is blank."
-        hint "Fill them in, then run:  bash $SCRIPT --set"
-    elif [ ! -f server-api/database_seeder.js ]; then
-        warn "server-api/database_seeder.js not found, skipping database seeding."
+    if [ "$DO_SEED" -eq 1 ]; then
+        ok "Database seeding is handled by --seed-db (below)"
     else
-        SEED_READY=1
-        DB_HOST_VAL=$(env_get DB_HOST)
-        DB_PORT_VAL=$(env_get DB_PORT)
-        case "${DB_HOST_VAL:-localhost}" in
-            localhost|127.0.0.1)
-                # The database sits behind the SSH tunnel, so the tunnel must be up to seed it.
-                if [ "${DB_PORT_VAL:-3306}" = "$TUNNEL_LOCAL_PORT" ]; then
-                    echo "DB_PORT is $TUNNEL_LOCAL_PORT, so the database is reached through the SSH tunnel."
-                    if ! start_tunnel; then
-                        SEED_READY=0
-                        warn "Could not open the SSH tunnel ($TUNNEL_ERR), skipping database seeding."
-                        tunnel_hints
-                        hint "Try again later with:  bash $SCRIPT --set"
-                    fi
-                fi
-                ;;
-        esac
-
-        if [ "$SEED_READY" -eq 1 ]; then
-            if node server-api/database_seeder.js; then
-                ok "Database seed check done"
-            else
-                warn "Database seeding failed (setup continues). Read the message above."
-                hint "Common causes: wrong DB_HOST / DB_USER / DB_PASSWORD / DB_PORT in .env, or no network access to the database server."
-                hint "Try again later with:  bash $SCRIPT --set"
-            fi
-        fi
+        seed_database 0 || true
     fi
 
     echo
@@ -694,8 +773,14 @@ do_run() {
 if [ "$DO_SET" -eq 1 ]; then
     do_setup
 fi
-if [ "$DO_RUN" -eq 1 ]; then
+if [ "$DO_SEED" -eq 1 ]; then
     if [ "$DO_SET" -eq 1 ]; then
+        echo
+    fi
+    do_seed_db
+fi
+if [ "$DO_RUN" -eq 1 ]; then
+    if [ "$DO_SET" -eq 1 ] || [ "$DO_SEED" -eq 1 ]; then
         echo
     fi
     do_run

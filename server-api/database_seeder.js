@@ -1,5 +1,5 @@
 /*
-Purpose: Seeds the database with sample bathrooms, reviews and the admin account, and adds the review approval status and visibility columns to an existing reviews table.
+Purpose: Seeds the database with sample bathrooms and reviews for the Fr. Lawrence Bunzel Building (LB) only, plus the admin account, and adds the review approval status and visibility columns to an existing reviews table.
 Dependencies:
          JSX: NULL
          JS: password_manager.js
@@ -8,13 +8,40 @@ Dependencies:
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "./password_manager.js";
 
-const BUILDING_FLOORS = {
-    LB: 4, AF: 3, MR: 3, CHURCH: 1, JB: 3, ES: 3, FO: 3, EO: 3, SM: 3, PE: 3, RH: 4,
-};
+const BUILDING = "LB";
 
-const ROOM_SUFFIXES = ["12", "46"];
-
-const UNITS = ["Left Stall", "Middle Stall", "Right Stall", "Left Urinal"];
+// Every comfort room in LB that has a reviewable unit, grouped by floor.
+// Each room is [room number, units inside it]. The room code saved in the database is BUILDING + number (e.g. LB165).
+const LB_ROOMS = [
+    // 1st Floor
+    [165, ["Center Space", "Left Urinal"]],
+    [166, ["Center Urinal", "Right Toilet"]],
+    [187, ["Center Urinal", "Right Toilet"]],
+    [188, ["Center Space", "Right Toilet"]],
+    // 2nd Floor
+    [240, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [241, ["Center Space", "Left Toilet", "Right Toilet"]],
+    [251, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [252, ["Center Space", "Left Toilet", "Right Toilet"]],
+    [260, ["Center Space", "Left Toilet"]],
+    [261, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [287, ["Center Urinal", "Right Toilet"]],
+    [288, ["Center Space", "Left Toilet"]],
+    // 3rd Floor
+    [361, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [362, ["Center Space", "Left Toilet", "Right Toilet"]],
+    [388, ["Center Urinal", "Left Toilet"]],
+    [389, ["Center Space", "Left Toilet"]],
+    // 4th Floor
+    [446, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [447, ["Center Space", "Left Toilet", "Right Toilet"]],
+    [449, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [450, ["Center Space", "Left Toilet", "Right Toilet"]],
+    [461, ["Left Toilet"]],
+    [462, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [487, ["Center Urinal", "Left Toilet", "Right Toilet"]],
+    [488, ["Center Space", "Left Toilet", "Right Toilet"]],
+];
 
 const RATING_WEIGHTS = [1, 2, 3, 4, 3];
 
@@ -93,7 +120,7 @@ const ADMINS = [
 ];
 
 /*
-Purpose: Builds all the sample bathrooms and reviews in memory, without touching the database.
+Purpose: Builds the sample LB bathrooms and reviews in memory, without touching the database.
 Parameters: NULL
 Return value:
        type: { bathrooms: Array[], reviews: Object[] }
@@ -103,36 +130,32 @@ function buildData() {
     const bathrooms = [];
     const reviews = [];
 
-    for (const [building, floors] of Object.entries(BUILDING_FLOORS)) {
-        for (let floor = 1; floor <= floors; floor++) {
-            for (const suffix of ROOM_SUFFIXES) {
-                const room_code = `${building}${floor}${suffix}`;
+    for (const [roomNumber, units] of LB_ROOMS) {
+        const room_code = `${BUILDING}${roomNumber}`;
 
-                for (const unit of UNITS) {
-                    const base = pickWeighted(RATING_WEIGHTS) + 1;
-                    const count = pickWeighted(REVIEW_COUNT_WEIGHTS);
+        for (const unit of units) {
+            const base = pickWeighted(RATING_WEIGHTS) + 1;
+            const count = pickWeighted(REVIEW_COUNT_WEIGHTS);
 
-                    const pool = [...REVIEWER_EMAILS];
-                    const mine = [];
-                    for (let i = 0; i < count; i++) {
-                        const email = pool.splice(Math.floor(rand() * pool.length), 1)[0];
-                        const rating = clamp(base + Math.floor(rand() * 3) - 1, 1, 5);
-                        mine.push({
-                            key: `${building}|${room_code}|${unit}`,
-                            user_email: email,
-                            rating,
-                            comment: pick(COMMENTS[rating]),
-                        });
-                    }
-
-                    const rating = mine.length
-                        ? clamp(Math.round(mine.reduce((s, r) => s + r.rating, 0) / mine.length), 1, 5)
-                        : base;
-
-                    bathrooms.push([building, room_code, unit, rating, null, null, null]);
-                    reviews.push(...mine);
-                }
+            const pool = [...REVIEWER_EMAILS];
+            const mine = [];
+            for (let i = 0; i < count; i++) {
+                const email = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+                const rating = clamp(base + Math.floor(rand() * 3) - 1, 1, 5);
+                mine.push({
+                    key: `${BUILDING}|${room_code}|${unit}`,
+                    user_email: email,
+                    rating,
+                    comment: pick(COMMENTS[rating]),
+                });
             }
+
+            const rating = mine.length
+                ? clamp(Math.round(mine.reduce((sum, r) => sum + r.rating, 0) / mine.length), 1, 5)
+                : base;
+
+            bathrooms.push([BUILDING, room_code, unit, rating, null, null, null]);
+            reviews.push(...mine);
         }
     }
     return { bathrooms, reviews };

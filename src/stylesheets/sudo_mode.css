@@ -241,56 +241,73 @@ Section: Tabs & Panel (browser-style tabs attached to the content below)
 }
 
 /*
-Section: Database Table List
+Section: Database Table Cards
 */
-.sudo-table-list {
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--u) * 0.5);
+.sudo-table-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 13), 1fr));
+    gap: calc(var(--u) * 0.85);
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.sudo-table-list li {
+.sudo-table-grid li {
+    min-width: 0;
     animation: sudo-rise 0.35s ease both;
     animation-delay: calc(var(--i, 0) * 40ms);
 }
 
 .sudo-table-item {
     --hue: var(--blue);
+    position: relative;
     display: flex;
-    align-items: center;
-    gap: calc(var(--u) * 0.9);
-    min-height: calc(var(--u) * 3.4);
-    padding: 0 calc(var(--u) * 1.2);
+    flex-direction: column;
+    justify-content: space-between;
+    gap: calc(var(--u) * 1.1);
+    height: 100%;
+    min-height: calc(var(--u) * 8);
+    padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2);
     text-decoration: none;
     color: var(--text);
     background: var(--mantle);
     border: 1px solid var(--border);
-    border-radius: calc(var(--u) * 0.9);
+    border-top: calc(var(--u) * 0.25) solid var(--hue);
+    border-radius: calc(var(--u) * 1);
     -webkit-tap-highlight-color: transparent;
-    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .sudo-table-name {
-    flex: 1;
     min-width: 0;
-    font-size: calc(var(--u) * 1.05);
+    padding-right: calc(var(--u) * 1.4);
+    font-size: calc(var(--u) * 1.15);
     font-weight: 600;
+    line-height: 1.2;
     color: var(--hue);
     overflow-wrap: anywhere;
 }
 
 .sudo-table-rows {
-    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: calc(var(--u) * 0.4);
     font-size: calc(var(--u) * 0.92);
     color: var(--muted);
 }
 
+.sudo-table-count {
+    font-size: calc(var(--u) * 1.8);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-h);
+}
+
 .sudo-table-arrow {
-    flex: none;
-    font-size: calc(var(--u) * 1.4);
+    position: absolute;
+    top: calc(var(--u) * 0.9);
+    right: calc(var(--u) * 1.1);
+    font-size: calc(var(--u) * 1.5);
     line-height: 1;
     color: var(--muted);
     transition: transform 0.2s, color 0.2s;
@@ -300,6 +317,8 @@ Section: Database Table List
     .sudo-table-item:hover {
         background: color-mix(in srgb, var(--hue) 10%, var(--mantle));
         border-color: var(--hue);
+        box-shadow: var(--shadow);
+        transform: translateY(-2px);
     }
 
     .sudo-table-item:hover .sudo-table-arrow {
@@ -310,6 +329,7 @@ Section: Database Table List
 
 .sudo-table-item:active {
     background: color-mix(in srgb, var(--hue) 20%, var(--mantle));
+    transform: scale(0.98);
 }
 
 .sudo-table-item:focus-visible {
@@ -369,5 +389,5 @@ Section: Status Messages
 @media (prefers-reduced-motion: reduce) {
     .sudo-back-btn, .sudo-tab, .sudo-table-item,
     .sudo-table-arrow, .sudo-retry { transition: none; }
-    .sudo-table-list li { animation: none; }
+    .sudo-table-grid li { animation: none; }
 }

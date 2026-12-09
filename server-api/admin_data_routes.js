@@ -5,10 +5,37 @@ Dependencies:
          JS: column_rules.js, password_manager.js
 */
 
+import fs from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import express from "express";
 import { describeTable, checkField, isBlank, isSortableColumn, validateValue } from "./column_rules.js";
 import { hashPassword } from "./password_manager.js";
 
 const PAGE_SIZE_MAX = 200;
+
+// Where uploaded pictures are kept (served by server_connect.js at /uploads). It sits outside dist/ and is gitignored, so deploys never touch it.
+export const UPLOAD_DIR = fileURLToPath(new URL("../uploads/", import.meta.url));
+const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+
+// The database's own clock, sent as a value that mysql2 writes into the SQL as-is.
+const NOW = { toSqlString: () => "CURRENT_TIMESTAMP" };
+
+/*
+Purpose: Finds out which picture format a file really is by reading its first bytes, so a renamed .exe or .html is never stored as a picture.
+Parameters:
+       buf: the uploaded file as a Buffer
+Return value:
+       type: "png" | "jpg" | "gif" | "webp" | null
+       description: the file extension to use, or null when the file is not a supported picture
+*/
+function sniffImage(buf) {
+    if (buf.length > 12 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+    if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+    if (buf.length > 6 && (buf.subarray(0, 6).toString("latin1") === "GIF87a" || buf.subarray(0, 6).toString("latin1") === "GIF89a")) return "gif";
+    if (buf.length > 12 && buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+    return null;
+}
 const MASK = "••••••••";
 
 /*
@@ -150,6 +177,12 @@ function prepareInsert(table, input) {
             values.push(table.softDelete.alive);
             continue;
         }
+        if (col.autoTimestamp) {
+            // created_at / updated_at are always filled in by the program, never by the admin
+            names.push(col.name);
+            values.push(NOW);
+            continue;
+        }
         if (col.locked || fields[col.name]) continue;
 
         const raw = input[col.name];
@@ -204,6 +237,14 @@ function prepareUpdate(table, input) {
 
     if (Object.keys(fields).length > 0) throw httpError(400, "Some values are not valid.", fields);
     if (names.length === 0) throw httpError(400, "Nothing was changed.");
+
+    // Stamp the change time, even for tables whose updated_at has no ON UPDATE rule in the database
+    for (const col of table.columns) {
+        if (col.autoTimestamp === "updated") {
+            names.push(col.name);
+            values.push(NOW);
+        }
+    }
     return { names, values };
 }
 
@@ -220,6 +261,7 @@ const safe = (handler) => async (req, res) => {
         await handler(req, res);
     } catch (err) {
         if (err.status) return res.status(err.status).json({ error: err.message, fields: err.fields });
+        if (err.type === "entity.too.large") return res.status(413).json({ error: "That image is larger than 5 MB." });
 
         const known = {
             ER_DUP_ENTRY: [409, "Another row already uses that value. It must be unique."],
@@ -248,6 +290,25 @@ Return value:
 */
 export function registerAdminDataRoutes(app, { pool, requireAdmin }) {
     const base = "/api/admin/tables/:name";
+
+    // Save one picture. The browser sends the raw file as the request body (Content-Type: image/*); the answer is the link to store in the image column.
+    app.post(
+        "/api/admin/uploads",
+        requireAdmin,
+        express.raw({ type: "image/*", limit: UPLOAD_MAX_BYTES }),
+        safe(async (req, res) => {
+            if (!Buffer.isBuffer(req.body) || req.body.length === 0) throw httpError(400, "Choose an image file to upload.");
+            const ext = sniffImage(req.body);
+            if (!ext) throw httpError(400, "Only PNG, JPG, WEBP or GIF images are accepted.");
+
+            await fs.mkdir(UPLOAD_DIR, { recursive: true });
+            const file = `${randomBytes(16).toString("hex")}.${ext}`;
+            await fs.writeFile(UPLOAD_DIR + file, req.body, { flag: "wx" });
+
+            console.log(`[data-manager] ${req.admin.email} uploaded ${file}`);
+            res.status(201).json({ ok: true, url: `/uploads/${file}` });
+        })
+    );
 
     // The table's columns, key and deleted-or-not column.
     app.get(`${base}/schema`, requireAdmin, safe(async (req, res) => {

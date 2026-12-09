@@ -201,7 +201,7 @@ function Data_Editor() {
                 <div className="sudo-heading">
                     <p className="dm-crumb">{tableName}</p>
                     <h2 className="sudo-title sudo-title-hue" style={{ "--hue-page": `var(--${editing ? "yellow" : "green"})` }}>
-                        {editing ? "Edit row" : "Add row"}
+                        {editing ? "Edit Row" : "Add Row"}
                     </h2>
                 </div>
             </header>
@@ -216,7 +216,7 @@ function Data_Editor() {
                 <div className="sudo-message" role="alert"><p>{loadError}</p></div>
             ) : (
                 <form className="dm-form" onSubmit={handleSubmit} noValidate>
-                    {table.columns.filter((col) => !col.flag).map((col) => (
+                    {table.columns.filter((col) => !col.flag && !col.hidden).map((col) => (
                         <Universal_Field
                             key={col.name}
                             column={col}

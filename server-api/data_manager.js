@@ -120,6 +120,26 @@ Return value:
 export const deleteRow = (table, key) => call(`${enc(table)}/rows`, { method: "DELETE", body: { key } });
 
 /*
+Purpose: Uploads one picture to the server.
+Parameters:
+       file: the File chosen in the browser
+Return value:
+       type: Promise<string>
+       description: the link to store in the image column (for example /uploads/ab12.png); throws when the file is refused
+*/
+export async function uploadImage(file) {
+    let res;
+    try {
+        res = await adminFetch("/admin/uploads", { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+    } catch {
+        throw Object.assign(new Error("Can't reach the server. Is it running?"), { status: 0 });
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) throw Object.assign(new Error(data.error ?? `Upload failed (HTTP ${res.status}).`), { status: res.status });
+    return data.url;
+}
+
+/*
 Purpose: Picks the primary key values out of a row.
 Parameters:
        table: the table description

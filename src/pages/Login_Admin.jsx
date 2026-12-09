@@ -41,12 +41,6 @@ function FieldIcon({ className = "admin-field-icon", children }) {
 }
 
 const ICONS = {
-    shield: (
-        <FieldIcon className="admin-badge-icon">
-            <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
-            <path d="M9.5 12l1.8 1.8L15 10" />
-        </FieldIcon>
-    ),
     mail: (
         <FieldIcon>
             <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -141,10 +135,6 @@ function Login_Admin() {
                 <header className="admin-header">
                     <div className="admin-brand">
                         <Logo size={4.2} />
-                        <span className="admin-badge">
-                            {ICONS.shield}
-                            <span>Admin Portal</span>
-                        </span>
                     </div>
                     <h1 className="admin-title">Admin Login</h1>
                 </header>

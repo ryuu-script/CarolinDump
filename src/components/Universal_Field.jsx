@@ -7,11 +7,14 @@ Dependencies:
 */
 
 // imports
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { describeLimits, sanitizeInput } from "../../server-api/column_rules.js";
+import { uploadImage } from "../../server-api/data_manager.js";
 import "../stylesheets/data_manager.css";
 
 const LONG_TEXT_EDITOR_LIMIT = 60000;
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
 /*
 Purpose: Renders the label, the right input for the column, a hint about what it accepts, and any error message.
@@ -46,6 +49,36 @@ function Universal_Field({ column, value, onChange, error, mode, readOnlyValue }
         ? "Leave blank to keep the current password"
         : column.nullable ? "NULL" : mode === "insert" && column.hasDefault ? "Default" : "";
 
+    const fileInput = useRef(null);
+    const [uploading, setUploading] = useState(false);
+    const [uploadError, setUploadError] = useState("");
+
+    /*
+    Purpose: Checks the chosen picture, uploads it, and stores the link the server returns as the field's value.
+    Parameters:
+           e: the file input change event
+    Return value:
+           type: Promise<void>
+           description: NULL
+    */
+    const handleFile = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        if (!IMAGE_TYPES.includes(file.type)) return setUploadError("Choose a PNG, JPG, WEBP or GIF image.");
+        if (file.size > IMAGE_MAX_BYTES) return setUploadError("That image is larger than 5 MB.");
+
+        setUploading(true);
+        setUploadError("");
+        try {
+            onChange(await uploadImage(file));
+        } catch (err) {
+            setUploadError(err.message || "Upload failed.");
+        } finally {
+            setUploading(false);
+        }
+    };
+
     const describedBy = [hintId, error ? errorId : null].filter(Boolean).join(" ");
     const common = { id, "aria-describedby": describedBy, "aria-invalid": error ? "true" : undefined };
 
@@ -66,6 +99,28 @@ function Universal_Field({ column, value, onChange, error, mode, readOnlyValue }
                 {readOnlyValue === null || readOnlyValue === undefined || readOnlyValue === ""
                     ? <span className="dm-null">{mode === "insert" ? "Set automatically" : "NULL"}</span>
                     : String(readOnlyValue)}
+            </div>
+        );
+    } else if (column.image) {
+        control = (
+            <div className="dm-image" id={id} aria-describedby={describedBy}>
+                {value ? (
+                    <img className="dm-image-preview" src={value} alt={`${column.name} preview`} />
+                ) : (
+                    <div className="dm-image-empty">{column.nullable ? "No image" : "No image chosen"}</div>
+                )}
+                <div className="dm-image-actions">
+                    <input ref={fileInput} type="file" accept={IMAGE_TYPES.join(",")} hidden onChange={handleFile} />
+                    <button type="button" className="dm-btn" onClick={() => fileInput.current?.click()} disabled={uploading}>
+                        {uploading ? "Uploading…" : value ? "Replace image" : "Choose image"}
+                    </button>
+                    {value && !uploading && (
+                        <button type="button" className="dm-btn is-red" onClick={() => { setUploadError(""); onChange(""); }}>
+                            Remove
+                        </button>
+                    )}
+                </div>
+                {uploadError && <p className="dm-error" role="alert">{uploadError}</p>}
             </div>
         );
     } else if (column.kind === "enum" || column.kind === "boolean") {

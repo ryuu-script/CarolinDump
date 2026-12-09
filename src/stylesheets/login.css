@@ -59,27 +59,6 @@ Section: Login_Admin
     margin-bottom: calc(var(--u) * 0.25);
 }
 
-.admin-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: calc(var(--u) * 0.35);
-    padding: 4px calc(var(--u) * 0.75);
-    font-size: calc(var(--u) * 0.76);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--peach);
-    background: color-mix(in srgb, var(--peach) 14%, var(--surface-0));
-    border: 1px solid color-mix(in srgb, var(--peach) 34%, transparent);
-    border-radius: 999px;
-}
-
-.admin-badge-icon {
-    width: 1.15em;
-    height: 1.15em;
-    flex: none;
-}
-
 .admin-title {
     margin: 0;
     font-size: calc(var(--u) * 1.85);
